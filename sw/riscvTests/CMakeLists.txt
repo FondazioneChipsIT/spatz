@@ -121,6 +121,8 @@ add_snitch_test(vredmin  isa/rv64uv/vredmin.c)
 add_snitch_test(vredminu isa/rv64uv/vredminu.c)
 add_snitch_test(vredmax  isa/rv64uv/vredmax.c)
 add_snitch_test(vredmaxu isa/rv64uv/vredmaxu.c)
+add_snitch_test(vwredsum  isa/rv64uv/vwredsum.c)
+add_snitch_test(vwredsumu isa/rv64uv/vwredsumu.c)
 
 add_snitch_test(vmv isa/rv64uv/vmv.c)
 add_snitch_test(vmvr isa/rv64uv/vmvr.c)
