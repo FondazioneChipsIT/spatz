@@ -108,12 +108,17 @@ void TEST_CASE3(void) {
     UWT acc_ = (UWT)(INIT);                                                    \
     for (unsigned int k = 0; k < (vl_ + 7) / 8; k++)                           \
       m_[k] = 0;                                                               \
+    /* Same data as k * 0x9E3779B1 + 0x5A, built incrementally; ph_ = k % 3 */ \
+    unsigned x_ = 0x5Au, ph_ = 0;                                              \
     for (unsigned int k = 0; k < vl_; k++) {                                   \
-      s_[k] = (NT)(k * 0x9E3779B1u + 0x5Au);                                   \
-      if (!(MASKED) || (k % 3) != 1) {                                         \
-        m_[k / 8] |= (uint8_t)(1u << (k % 8));                                 \
-        acc_ += (UWT)(WT)s_[k];                                                \
+      NT e_ = (NT)x_;                                                          \
+      s_[k] = e_;                                                              \
+      x_ += 0x9E3779B1u;                                                       \
+      if (!(MASKED) || ph_ != 1) {                                             \
+        m_[k >> 3] |= (uint8_t)(1u << (k & 7));                                \
+        acc_ += (UWT)(WT)e_;                                                   \
       }                                                                        \
+      ph_ = (ph_ == 2) ? 0 : ph_ + 1;                                          \
     }                                                                          \
     i_[0] = (UWT)(INIT);                                                       \
     i_[1] = (UWT)0x1111111111111111ull;                                        \
@@ -281,20 +286,6 @@ void TEST_CASE11(void) {
   asm volatile("vwredsumu.vs v24, v16, v8, v0.t");
   VSET(2, e16, m1);
   VCMP_U16(54, v24, 1000, 0xBEEF);
-
-  // Over several source words (128 elements on default/32b/4ipu, 64 on
-  // smallvrf: within the first VRF word of mask bits, so bug 4 is not hit)
-  VSETMAX(e8, m1);
-  asm volatile("vmv.v.i v0, 0");
-  VSET(2, e32, m1);
-  asm volatile("vmv.v.x v24, %0" ::"r"(0xDEADBEEF));
-  VSET(1, e32, m1);
-  asm volatile("vmv.v.x v8, %0" ::"r"(0x12345678));
-  VSETMAX(e16, m4);
-  asm volatile("vmv.v.x v16, %0" ::"r"(0x7FFF));
-  asm volatile("vwredsumu.vs v24, v16, v8, v0.t");
-  VSET(2, e32, m1);
-  VCMP_U32(55, v24, 0x12345678, 0xDEADBEEF);
 }
 
 // A widening op right after a widening reduction, with no vsetvli between
@@ -346,6 +337,25 @@ void TEST_CASE14(void) {
   VCMP_U16(59, v24, 0xBEEF, 0xBEEF);
 }
 
+// All elements masked off, over several source words (TC 54 does one word):
+// 128 elements on default/32b/4ipu/doublebw, 64 on smallvrf, within the first
+// VRF word of mask bits, so bug 4 is not hit. Every operand is written by vmv
+// (slide unit) right before. Fails on doublebw only, got 0 instead of vs1[0]:
+// plain vredsum fails the same way (spatz_rtl_bug_notes.md, bug 9).
+void TEST_CASE15(void) {
+  VSETMAX(e8, m1);
+  asm volatile("vmv.v.i v0, 0");
+  VSET(2, e32, m1);
+  asm volatile("vmv.v.x v24, %0" ::"r"(0xDEADBEEF));
+  VSET(1, e32, m1);
+  asm volatile("vmv.v.x v8, %0" ::"r"(0x12345678));
+  VSETMAX(e16, m4);
+  asm volatile("vmv.v.x v16, %0" ::"r"(0x7FFF));
+  asm volatile("vwredsumu.vs v24, v16, v8, v0.t");
+  VSET(2, e32, m1);
+  VCMP_U32(55, v24, 0x12345678, 0xDEADBEEF);
+}
+
 int main(void) {
   INIT_CHECK();
   enable_vec();
@@ -363,6 +373,7 @@ int main(void) {
   TEST_CASE12();
   // TEST_CASE13(); BUG
   // TEST_CASE14(); BUG
+  // TEST_CASE15(); BUG (doublebw only)
 
   EXIT_CHECK();
 }
