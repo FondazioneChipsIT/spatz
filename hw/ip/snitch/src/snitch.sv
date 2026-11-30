@@ -2579,6 +2579,7 @@ module snitch import snitch_pkg::*; import riscv_instr::*; #(
       riscv_instr::VWMACCU_VV,
       riscv_instr::VWMACCSU_VV,
       riscv_instr::VMV_V_V,
+      riscv_instr::VID_V,
       riscv_instr::VMV1R_V,
       riscv_instr::VMV2R_V,
       riscv_instr::VMV4R_V,
