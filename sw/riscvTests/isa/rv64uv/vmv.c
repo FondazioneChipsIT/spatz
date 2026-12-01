@@ -228,10 +228,7 @@ void TEST_CASE8(void) {
   asm volatile("vmv.s.x v8, %[a]" ::[a] "r"(scalar));
   VSET(1, e8, m1);
   VCMP_U8(31, v8, 0xef);
-// vmv.x.s sign extension must follow the vmv.x.s itself, not whatever
-// instruction the VFU request queue has advanced to when the result retires.
-// v8 = {0x80, 0x7f, ...} at e8: element 0 is -128, and bytes [1:0] read as
-// e16 are 0x7f80.
+}
 
 // vmv.x.s followed directly by an ordinary vector op: the result must still
 // be sign-extended (bug: 0x00000080 instead of 0xffffff80)

@@ -372,15 +372,10 @@ static void vle8_unaligned_vstart(int casenum, unsigned long vstart) {
   asm volatile("csrw vstart, 0");
   asm volatile("vse8.v v4, (%0)" ::"r"(RES) : "memory");
 
-  for (int i = 0; i < 128; i++) {
-    uint8_t exp = (i < (int)vstart) ? 170 : (uint8_t)(i * 3 + 1);
-    if (RES[i] != exp) {
-      printf("[TC %d] Index %d FAILED. Got \"%hhu\", expected \"%hhu\".\n", casenum, i, RES[i], exp);
-      num_failed++;
-      return;
-    }
-  }
-  printf("[TC %d] PASSED.\n", casenum);
+  uint8_t *gold = (uint8_t *)snrt_l1alloc(128 * sizeof(uint8_t));
+  for (int i = 0; i < 128; i++)
+    gold[i] = (i < (int)vstart) ? 170 : (uint8_t)(i * 3 + 1);
+  VMCMP(uint8_t, %hhu, casenum, RES, gold, 128);
 }
 
 // vstart = 3 -> byte 3, middle of FU 0's word

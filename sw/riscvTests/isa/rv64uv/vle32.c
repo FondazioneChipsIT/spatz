@@ -425,15 +425,10 @@ static void vle32_unaligned_vstart_long(int casenum, unsigned long vstart) {
   asm volatile("csrw vstart, 0");
   asm volatile("vse32.v v4, (%0)" ::"r"(RES) : "memory");
 
-  for (int i = 0; i < 32; i++) {
-    uint32_t exp = (i < (int)vstart) ? 0xdeadbeef : (uint32_t)(i + 1);
-    if (RES[i] != exp) {
-      printf("[TC %d] Index %d FAILED. Got \"%u\", expected \"%u\".\n", casenum, i, RES[i], exp);
-      num_failed++;
-      return;
-    }
-  }
-  printf("[TC %d] PASSED.\n", casenum);
+  uint32_t *gold = (uint32_t *)snrt_l1alloc(32 * sizeof(uint32_t));
+  for (int i = 0; i < 32; i++)
+    gold[i] = (i < (int)vstart) ? 0xdeadbeef : (uint32_t)(i + 1);
+  VMCMP(uint32_t, %u, casenum, RES, gold, 32);
 }
 
 // vstart = 5 -> byte 20: interface 0, middle of FU 2's word, FUs 0-1 a row ahead
@@ -470,15 +465,10 @@ static void vle32_vstart_raw(int casenum, unsigned long vstart) {
   asm volatile("csrw vstart, 0");
   asm volatile("vse32.v v8, (%0)" ::"r"(RES) : "memory");
 
-  for (int i = 0; i < 32; i++) {
-    uint32_t exp = (i < (int)vstart) ? (uint32_t)(0xdeadbeefu * 2u) : (uint32_t)(2 * (i + 1));
-    if (RES[i] != exp) {
-      printf("[TC %d] Index %d FAILED. Got \"%u\", expected \"%u\".\n", casenum, i, RES[i], exp);
-      num_failed++;
-      return;
-    }
-  }
-  printf("[TC %d] PASSED.\n", casenum);
+  uint32_t *gold = (uint32_t *)snrt_l1alloc(32 * sizeof(uint32_t));
+  for (int i = 0; i < 32; i++)
+    gold[i] = (i < (int)vstart) ? (uint32_t)(0xdeadbeefu * 2u) : (uint32_t)(2 * (i + 1));
+  VMCMP(uint32_t, %u, casenum, RES, gold, 32);
 }
 
 // vstart = 21 -> byte 84: only interface 1 writes (double-bandwidth VLSU)
@@ -502,15 +492,10 @@ static void vle32_single_row_vstart(int casenum, unsigned long vstart) {
   asm volatile("csrw vstart, 0");
   asm volatile("vse32.v v2, (%0)" ::"r"(MEM) : "memory");
 
-  for (int i = 0; i < 8; i++) {
-    uint32_t exp = (i < (int)vstart) ? 0xdeadbeef : (uint32_t)(i + 1);
-    if (MEM[i] != exp) {
-      printf("[TC %d] Index %d FAILED. Got \"%u\", expected \"%u\".\n", casenum, i, MEM[i], exp);
-      num_failed++;
-      return;
-    }
-  }
-  printf("[TC %d] PASSED.\n", casenum);
+  uint32_t *gold = (uint32_t *)snrt_l1alloc(8 * sizeof(uint32_t));
+  for (int i = 0; i < 8; i++)
+    gold[i] = (i < (int)vstart) ? 0xdeadbeef : (uint32_t)(i + 1);
+  VMCMP(uint32_t, %u, casenum, MEM, gold, 8);
 }
 
 // vstart = 5 -> byte 20: FUs 0-1 idle, FU 2 mid-word, FU 3 catches up

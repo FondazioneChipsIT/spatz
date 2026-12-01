@@ -267,15 +267,10 @@ void TEST_CASE11(void) {
 
 // Compare 16 bytes against the pattern (i * 7 + 1) starting at byte index `start`
 static void check_pattern(int casenum, const volatile uint8_t *got, uint32_t start) {
-  for (int k = 0; k < 16; k++) {
-    uint8_t exp = (uint8_t)((start + k) * 7 + 1);
-    if (got[k] != exp) {
-      printf("[TC %d] Index %d FAILED. Got %hhu, expected %hhu.\n", casenum, k, got[k], exp);
-      num_failed++;
-      return;
-    }
-  }
-  printf("[TC %d] PASSED.\n", casenum);
+  uint8_t *gold = (uint8_t *)snrt_l1alloc(16 * sizeof(uint8_t));
+  for (int k = 0; k < 16; k++)
+    gold[k] = (uint8_t)((start + k) * 7 + 1);
+  VMCMP(uint8_t, %hhu, casenum, got, gold, 16);
 }
 
 // RAW hazard across units: a vl4re8.v issued with vill=1 (vl=0) must still be
@@ -419,15 +414,11 @@ static void vlre8_unaligned_vstart(int casenum, int nreg, unsigned long vstart) 
     asm volatile("vs2r.v v20, (%0)" ::"r"(RES) : "memory");
   }
 
-  for (uint32_t i = 0; i < nreg * vlenb; i++) {
-    uint8_t exp = (i < vstart) ? 170 : (uint8_t)(i * 3 + 1);
-    if (RES[i] != exp) {
-      printf("[TC %d] Index %u FAILED. Got \"%hhu\", expected \"%hhu\".\n", casenum, i, RES[i], exp);
-      num_failed++;
-      return;
-    }
-  }
-  printf("[TC %d] PASSED.\n", casenum);
+  uint32_t n = nreg * vlenb;
+  uint8_t *gold = (uint8_t *)snrt_l1alloc(n * sizeof(uint8_t));
+  for (uint32_t i = 0; i < n; i++)
+    gold[i] = (i < vstart) ? 170 : (uint8_t)(i * 3 + 1);
+  VMCMP(uint8_t, %hhu, casenum, RES, gold, n);
 }
 
 // vl1re8.v, vstart = 1 -> byte 1, middle of FU 0's word

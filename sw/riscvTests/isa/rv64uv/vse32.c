@@ -178,15 +178,10 @@ static void vse32_unaligned_vstart_long(int casenum, unsigned long vstart) {
       ::"r"(OUT), "r"(vstart) : "memory");
   asm volatile("csrw vstart, 0");
 
-  for (int i = 0; i < 32; i++) {
-    uint32_t exp = (i < (int)vstart) ? 0xdeadbeef : (uint32_t)(i + 1);
-    if (OUT[i] != exp) {
-      printf("[TC %d] Index %d FAILED. Got \"%u\", expected \"%u\".\n", casenum, i, OUT[i], exp);
-      num_failed++;
-      return;
-    }
-  }
-  printf("[TC %d] PASSED.\n", casenum);
+  uint32_t *gold = (uint32_t *)snrt_l1alloc(32 * sizeof(uint32_t));
+  for (int i = 0; i < 32; i++)
+    gold[i] = (i < (int)vstart) ? 0xdeadbeef : (uint32_t)(i + 1);
+  VMCMP(uint32_t, %u, casenum, OUT, gold, 32);
 }
 
 // vstart = 5 -> byte 20: interface 0, middle of FU 2's word, FUs 0-1 a row ahead
@@ -216,15 +211,10 @@ static void vse32_single_row_vstart(int casenum, unsigned long vstart) {
       ::"r"(OUT), "r"(vstart) : "memory");
   asm volatile("csrw vstart, 0");
 
-  for (int i = 0; i < 8; i++) {
-    uint32_t exp = (i < (int)vstart) ? 0xdeadbeef : (uint32_t)(i + 1);
-    if (OUT[i] != exp) {
-      printf("[TC %d] Index %d FAILED. Got \"%u\", expected \"%u\".\n", casenum, i, OUT[i], exp);
-      num_failed++;
-      return;
-    }
-  }
-  printf("[TC %d] PASSED.\n", casenum);
+  uint32_t *gold = (uint32_t *)snrt_l1alloc(8 * sizeof(uint32_t));
+  for (int i = 0; i < 8; i++)
+    gold[i] = (i < (int)vstart) ? 0xdeadbeef : (uint32_t)(i + 1);
+  VMCMP(uint32_t, %u, casenum, OUT, gold, 8);
 }
 
 // vstart = 5 -> byte 20: FUs 0-1 idle, FU 2 mid-word, FU 3 catches up

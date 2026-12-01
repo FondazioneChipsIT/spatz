@@ -290,15 +290,10 @@ void TEST_CASE10(void) {
 
 // Compare 16 bytes against the pattern (i * 7 + 1) starting at byte index `start`
 static void check_pattern(int casenum, const volatile uint8_t *got, uint32_t start) {
-  for (int k = 0; k < 16; k++) {
-    uint8_t exp = (uint8_t)((start + k) * 7 + 1);
-    if (got[k] != exp) {
-      printf("[TC %d] Index %d FAILED. Got %hhu, expected %hhu.\n", casenum, k, got[k], exp);
-      num_failed++;
-      return;
-    }
-  }
-  printf("[TC %d] PASSED.\n", casenum);
+  uint8_t *gold = (uint8_t *)snrt_l1alloc(16 * sizeof(uint8_t));
+  for (int k = 0; k < 16; k++)
+    gold[k] = (uint8_t)((start + k) * 7 + 1);
+  VMCMP(uint8_t, %hhu, casenum, got, gold, 16);
 }
 
 // WAR hazard across units: a vs8r.v issued with vill=1 (vl=0) must still be

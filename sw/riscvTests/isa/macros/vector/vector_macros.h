@@ -207,7 +207,7 @@ do {                                                                           \
         return;                                                                \
       }                                                                        \
     }                                                                          \
-    printf("PASSED.\n");                                                       \
+    printf("[TC %d] PASSED.\n", casenum);                                      \
   } while (0)
 
 // Macros to set vector length, type and multiplier

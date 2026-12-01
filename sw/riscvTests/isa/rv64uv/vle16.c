@@ -21,12 +21,6 @@ static inline uint32_t get_vlenb(void) {
   return vlenb;
 }
 
-static inline uint32_t get_vlenb(void) {
-  uint32_t vlenb;
-  asm volatile("csrr %0, vlenb" : "=r"(vlenb));
-  return vlenb;
-}
-
 //**********Checking functionality of vle16 ********//
 void TEST_CASE1(void) {
   VSET(16, e16, m1);
@@ -329,15 +323,10 @@ static void vle16_unaligned_vstart(int casenum, unsigned long vstart) {
   asm volatile("csrw vstart, 0");
   asm volatile("vse16.v v4, (%0)" ::"r"(RES) : "memory");
 
-  for (int i = 0; i < 64; i++) {
-    uint16_t exp = (i < (int)vstart) ? 0xdead : (uint16_t)(i * 3 + 1);
-    if (RES[i] != exp) {
-      printf("[TC %d] Index %d FAILED. Got \"%hu\", expected \"%hu\".\n", casenum, i, RES[i], exp);
-      num_failed++;
-      return;
-    }
-  }
-  printf("[TC %d] PASSED.\n", casenum);
+  uint16_t *gold = (uint16_t *)snrt_l1alloc(64 * sizeof(uint16_t));
+  for (int i = 0; i < 64; i++)
+    gold[i] = (i < (int)vstart) ? 0xdead : (uint16_t)(i * 3 + 1);
+  VMCMP(uint16_t, %hu, casenum, RES, gold, 64);
 }
 
 // vstart = 1 -> byte 2, middle of FU 0's word
