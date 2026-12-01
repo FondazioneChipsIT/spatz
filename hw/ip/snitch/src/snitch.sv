@@ -2476,7 +2476,9 @@ module snitch import snitch_pkg::*; import riscv_instr::*; #(
         end
       end
       // 0 source register and 1 destination register
-      riscv_instr::VMV_X_S: begin
+      riscv_instr::VMV_X_S,
+      riscv_instr::VCPOP_M,
+      riscv_instr::VFIRST_M: begin
         if (RVV) begin
           write_rd        = 1'b0;
           uses_rd         = 1'b1;
