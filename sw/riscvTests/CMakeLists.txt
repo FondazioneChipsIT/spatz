@@ -208,6 +208,8 @@ add_snitch_test(vmxnor isa/rv64uv/vmxnor.c)
 add_snitch_test(vmsbf isa/rv64uv/vmsbf.c)
 add_snitch_test(vmsif isa/rv64uv/vmsif.c)
 add_snitch_test(vmsof isa/rv64uv/vmsof.c)
+add_snitch_test(vcpop isa/rv64uv/vcpop.c)
+add_snitch_test(vfirst isa/rv64uv/vfirst.c)
 add_snitch_test(vmxor isa/rv64uv/vmxor.c)
 
 add_snitch_test(vmseq isa/rv64uv/vmseq.c)
