@@ -287,6 +287,91 @@ void TEST_CASE11(void) {
   VCMP_U32(11, v1, 0, 0, 0x03, 0x04);
 }
 
+//*******Checking that vle32 leaves the tail (elements >= vl) undisturbed******//
+// The destination is filled with a sentinel (0xcafebabe) over an 8-element
+// window, then a different pattern (0x5a5a5a5a) is loaded into another
+// register so that any stale data left inside the VLSU is recognizable. The
+// partial load runs with tu/mu and vl ending in the middle of a 64-bit word:
+// elements [vl, 8) must still hold 0xcafebabe afterwards.
+//   0xcafebabe -> correct (tail untouched)
+//   0x5a5a5a5a -> tail written with stale VLSU data
+//   INP1[]     -> tail written with memory data past vl
+
+// vl = 1: tail starts at byte 4 of the first word
+void TEST_CASE12(void) {
+  volatile uint32_t INP1[] = {0xDEADBE00, 0xDEADBE9f, 0xDEADBEe4, 0xDEADBE19,
+                              0xDEADBE20, 0xDEADBE8f, 0xDEADBE2e, 0xDEADBE05};
+  VSET(8, e32, m1);
+  VLOAD_32(v1, 0xcafebabe, 0xcafebabe, 0xcafebabe, 0xcafebabe,
+               0xcafebabe, 0xcafebabe, 0xcafebabe, 0xcafebabe);
+  VLOAD_32(v2, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a,
+               0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a);
+
+  VSET_TU(1, e32, m1);
+  asm volatile("vle32.v v1, (%0)" ::"r"(INP1) : "memory");
+
+  VSET(8, e32, m1);
+  VCMP_U32(12, v1, 0xDEADBE00, 0xcafebabe, 0xcafebabe, 0xcafebabe,
+                   0xcafebabe, 0xcafebabe, 0xcafebabe, 0xcafebabe);
+}
+
+// vl = 3: tail starts at byte 4 of the second word
+void TEST_CASE13(void) {
+  volatile uint32_t INP1[] = {0xDEADBE00, 0xDEADBE9f, 0xDEADBEe4, 0xDEADBE19,
+                              0xDEADBE20, 0xDEADBE8f, 0xDEADBE2e, 0xDEADBE05};
+  VSET(8, e32, m1);
+  VLOAD_32(v1, 0xcafebabe, 0xcafebabe, 0xcafebabe, 0xcafebabe,
+               0xcafebabe, 0xcafebabe, 0xcafebabe, 0xcafebabe);
+  VLOAD_32(v2, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a,
+               0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a);
+
+  VSET_TU(3, e32, m1);
+  asm volatile("vle32.v v1, (%0)" ::"r"(INP1) : "memory");
+
+  VSET(8, e32, m1);
+  VCMP_U32(13, v1, 0xDEADBE00, 0xDEADBE9f, 0xDEADBEe4, 0xcafebabe,
+                   0xcafebabe, 0xcafebabe, 0xcafebabe, 0xcafebabe);
+}
+
+// vl = 5: tail starts at byte 4 of the third word
+void TEST_CASE14(void) {
+  volatile uint32_t INP1[] = {0xDEADBE00, 0xDEADBE9f, 0xDEADBEe4, 0xDEADBE19,
+                              0xDEADBE20, 0xDEADBE8f, 0xDEADBE2e, 0xDEADBE05};
+  VSET(8, e32, m1);
+  VLOAD_32(v1, 0xcafebabe, 0xcafebabe, 0xcafebabe, 0xcafebabe,
+               0xcafebabe, 0xcafebabe, 0xcafebabe, 0xcafebabe);
+  VLOAD_32(v2, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a,
+               0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a);
+
+  VSET_TU(5, e32, m1);
+  asm volatile("vle32.v v1, (%0)" ::"r"(INP1) : "memory");
+
+  VSET(8, e32, m1);
+  VCMP_U32(14, v1, 0xDEADBE00, 0xDEADBE9f, 0xDEADBEe4, 0xDEADBE19,
+                   0xDEADBE20, 0xcafebabe, 0xcafebabe, 0xcafebabe);
+}
+
+// vl = 5, mask 0xAA: masked-off elements and tail must both keep 0xcafebabe
+void TEST_CASE15(void) {
+  volatile uint32_t INP1[] = {0xDEADBE00, 0xDEADBE9f, 0xDEADBEe4, 0xDEADBE19,
+                              0xDEADBE20, 0xDEADBE8f, 0xDEADBE2e, 0xDEADBE05};
+  VSET(1, e8, m1);
+  VLOAD_8(v0, 0xAA);
+
+  VSET(8, e32, m1);
+  VLOAD_32(v1, 0xcafebabe, 0xcafebabe, 0xcafebabe, 0xcafebabe,
+               0xcafebabe, 0xcafebabe, 0xcafebabe, 0xcafebabe);
+  VLOAD_32(v2, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a,
+               0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a);
+
+  VSET_TU(5, e32, m1);
+  asm volatile("vle32.v v1, (%0), v0.t" ::"r"(INP1) : "memory");
+
+  VSET(8, e32, m1);
+  VCMP_U32(15, v1, 0xcafebabe, 0xDEADBE9f, 0xcafebabe, 0xDEADBE19,
+                   0xcafebabe, 0xcafebabe, 0xcafebabe, 0xcafebabe);
+}
+
 int main(void) {
   INIT_CHECK();
   enable_vec();
@@ -302,6 +387,10 @@ int main(void) {
   TEST_CASE9();
   TEST_CASE10();
   TEST_CASE11();
+  TEST_CASE12();
+  TEST_CASE13();
+  TEST_CASE14();
+  TEST_CASE15();
 
   EXIT_CHECK();
 }
