@@ -5,6 +5,10 @@ export LLVM_INSTALL_DIR=/tools/opt/riscv/spatz-22-llvm
 export GCC_INSTALL_DIR=/tools/opt/riscv/spatz-gcc-7.1.1
 export VERDI_HOME=/tools/synopsys/verdi/W-2024.09-SP1
 
+# /tmp is mounted noexec on the VDI server: Questa compiles and loads
+# its DPI library (vsim_auto_compile.so) in TMPDIR
+[ -d "/scratch/$USER" ] && export TMPDIR=/scratch/$USER
+
 QUESTA_VERSION="2025.3"
 echo "Load Questa $QUESTA_VERSION environment for Chips-IT"
 module load questa/$QUESTA_VERSION
