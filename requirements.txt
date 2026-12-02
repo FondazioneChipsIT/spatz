@@ -1,3 +1,4 @@
+cmake>=3.13
 hjson
 jsonref
 jsonschema

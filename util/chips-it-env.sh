@@ -1,8 +1,8 @@
 # Author: Riccardo Giunti, Fondazione Chips-IT
 
 echo "Export Spatz toolchains for Chips-IT"
-export LLVM_INSTALL_DIR=/opt/riscv/spatz-22-llvm
-export GCC_INSTALL_DIR=/opt/riscv/spatz-gcc-7.1.1
+export LLVM_INSTALL_DIR=/tools/opt/riscv/spatz-22-llvm
+export GCC_INSTALL_DIR=/tools/opt/riscv/spatz-gcc-7.1.1
 export VERDI_HOME=/tools/synopsys/verdi/W-2024.09-SP1
 
 QUESTA_VERSION="2025.3"
@@ -24,9 +24,9 @@ export BENDER_INSTALL_DIR=/tools/utils/bender_$BENDER_VERSION
 
 VLT_VERSION="5.050"
 echo "Load Verilator $VLT_VERSION environment for Chips-IT"
-GCC_TOOLSET=/opt/rh/gcc-toolset-12
+GCC_TOOLSET=/opt/rh/gcc-toolset-14
 if [ -f "$GCC_TOOLSET/enable" ]; then
-    echo "Load GCC toolset 12 from $GCC_TOOLSET"
+    echo "Load GCC toolset 14 from $GCC_TOOLSET"
     source "$GCC_TOOLSET/enable"
 else
     echo "WARNING: $GCC_TOOLSET/enable not found, using system g++"
