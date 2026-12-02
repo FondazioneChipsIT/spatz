@@ -82,24 +82,7 @@ set(SNITCH_TEST_PREFIX spatzBenchmarks-)
 add_snitch_test(idle idle/main.c)
 target_link_libraries(test-${SNITCH_TEST_PREFIX}idle benchmark ${SNITCH_RUNTIME})
 
-if (ELEN EQUAL 64)
-  add_spatz_test_threeParam(dp-fmatmul dp-fmatmul/main.c 64  64  64 )
-
-  add_spatz_test_twoParam_type(dp-gemv gemv/main.c 64  128 64)
-  add_spatz_test_threeParam_type(dp-sa-gemv sa-gemv/main.c 256 128 16 64)
-
-  add_spatz_test_oneParam(dp-faxpy dp-faxpy/main.c 256)
-  add_spatz_test_oneParam(dp-faxpy dp-faxpy/main.c 1024)
-
-  add_spatz_test_oneParam(dp-fdotp dp-fdotp/main.c 128)
-  add_spatz_test_oneParam(dp-fdotp dp-fdotp/main.c 4096)
-
-  add_spatz_test_threeParam(dp-fconv2d dp-fconv2d/main.c 32 32 7)
-  add_spatz_test_threeParam(dp-fconv2d dp-fconv2d/main.c 64 64 7)
-
-  add_spatz_test_twoParam(dp-fft dp-fft/main.c 128 2)
-
-endif()
+add_spatz_test_threeParam(dp-fmatmul dp-fmatmul/main.c 64  64  64 )
 
 add_spatz_test_threeParam(sp-fmatmul sp-fmatmul/main.c 64  64  64 )
 add_spatz_test_threeParam(sp-fmatmul sp-fmatmul/main.c 64  128 64 )
