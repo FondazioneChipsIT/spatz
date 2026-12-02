@@ -1,7 +1,8 @@
 # Author: Riccardo Giunti, Fondazione Chips-IT
 
 echo "Export Spatz toolchains for Chips-IT"
-export LLVM_INSTALL_DIR=/tools/opt/riscv/spatz-22-llvm
+#export LLVM_INSTALL_DIR=/tools/opt/riscv/spatz-22-llvm
+export LLVM_INSTALL_DIR=/tools/opt/riscv/spatz-14-llvm
 export GCC_INSTALL_DIR=/tools/opt/riscv/spatz-gcc-7.1.1
 export VERDI_HOME=/tools/synopsys/verdi/W-2024.09-SP1
 
