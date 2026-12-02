@@ -194,15 +194,15 @@ do {                                                                           \
 // Check the results against an in-memory vector of golden values
 #define VMCMP(T, str, casenum, vexp, vgold, size)                              \
   do {                                                                         \
-    for (unsigned int i = 0; i < size; i++) {                                  \
-      if (vexp[i] != vgold[i]) {                                               \
+    for (unsigned int i = 0; i < (size); i++) {                                \
+      if (vexp[i] != vgold[i]) {                                            \
         printf("[TC %d] Index %d FAILED. Got " #str ", expected " #str ".\n",  \
                casenum, i, vexp[i], vgold[i]);                                 \
         num_failed++;                                                          \
         return;                                                                \
       }                                                                        \
     }                                                                          \
-    printf("PASSED.\n");                                                       \
+    printf("[TC %d] PASSED.\n", casenum);                                      \
   } while (0)
 
 // Macros to set vector length, type and multiplier

@@ -43,20 +43,6 @@
     VCLEAR(v8);                                                                \
   } while (0)
 
-// Compare two byte buffers of length n, VCMP-style
-#define BUFCMP(casenum, dst, src, n)                                           \
-  do {                                                                         \
-    for (unsigned int i = 0; i < (n); i++) {                                   \
-      if ((dst)[i] != (src)[i]) {                                              \
-        printf("[TC %d] Index %d FAILED. Got %hhu, expected %hhu.\n",          \
-               casenum, i, (dst)[i], (src)[i]);                                \
-        num_failed++;                                                          \
-        return;                                                                \
-      }                                                                        \
-    }                                                                          \
-    printf("[TC %d] PASSED.\n", casenum);                                      \
-  } while (0)
-
 // Each NREG under e8, m1: every register of the group must be copied, and
 // registers past the group must stay untouched.
 void TEST_CASE1(void) {
@@ -199,7 +185,7 @@ void TEST_CASE5(void) {
   asm volatile("vmv8r.v v8, v16");
   asm volatile("vsetvli zero, %0, e8, m8, ta, ma" ::"r"(-1));
   asm volatile("vse8.v v8, (%0)" ::"r"(dst) : "memory");
-  BUFCMP(33, dst, src, n);
+  VMCMP(uint8_t, %hhu, 33, dst, src, n);
 
   // vmv2r.v under e32: evl = 2 * VLEN / 32, same bytes as at e8
   asm volatile("vsetvli %0, %1, e8, m2, ta, ma" : "=r"(n) : "r"(-1));
@@ -213,7 +199,7 @@ void TEST_CASE5(void) {
   asm volatile("vmv2r.v v8, v16");
   asm volatile("vsetvli zero, %0, e8, m2, ta, ma" ::"r"(-1));
   asm volatile("vse8.v v8, (%0)" ::"r"(dst) : "memory");
-  BUFCMP(34, dst, src, n);
+  VMCMP(uint8_t, %hhu, 34, dst, src, n);
 }
 
 // vstart is honoured and counts SEW elements: elements below vstart keep their

@@ -7,21 +7,12 @@
 
 #include "vector_macros.h"
 
-// Compare n elements of an in-memory buffer against a golden value computed
-// from the element index i. Used where VCMP_* (32 elements max) is too small.
-#define VID_CHECK(casenum, T, buf, n, expr)                                    \
-  do {                                                                         \
-    for (unsigned int i = 0; i < (n); i++) {                                   \
-      T exp = (T)(expr);                                                       \
-      if (buf[i] != exp) {                                                     \
-        printf("[TC %d] Index %u FAILED. Got 0x%lx, expected 0x%lx.\n",        \
-               casenum, i, (unsigned long)buf[i], (unsigned long)exp);         \
-        num_failed++;                                                          \
-        return;                                                                \
-      }                                                                        \
-    }                                                                          \
-    printf("[TC %d] PASSED.\n", casenum);                                      \
-  } while (0)
+// Allocate an in-memory golden buffer of n elements of type T, where element
+// i is expr. Checked with VMCMP where VCMP_* (32 elements max) is too small.
+#define GOLD(T, name, n, expr)                                                 \
+  T *name = (T *)snrt_l1alloc((n) * sizeof(T));                                \
+  for (unsigned int i = 0; i < (n); i++)                                       \
+  name[i] = (T)(expr)
 
 // Unmasked, vl = 16, every SEW
 void TEST_CASE1(void) {
@@ -141,21 +132,24 @@ void TEST_CASE4(void) {
   asm volatile("vid.v v8");
   uint8_t *r8 = (uint8_t *)snrt_l1alloc(vl * sizeof(uint8_t));
   asm volatile("vse8.v v8, (%0)" ::"r"(r8) : "memory");
-  VID_CHECK(13, uint8_t, r8, vl, i);
+  GOLD(uint8_t, g8, vl, i);
+  VMCMP(uint8_t, %hhu, 13, r8, g8, vl);
 
   VSETMAX(e16, m8);
   read_vl(vl);
   asm volatile("vid.v v8");
   uint16_t *r16 = (uint16_t *)snrt_l1alloc(vl * sizeof(uint16_t));
   asm volatile("vse16.v v8, (%0)" ::"r"(r16) : "memory");
-  VID_CHECK(14, uint16_t, r16, vl, i);
+  GOLD(uint16_t, g16, vl, i);
+  VMCMP(uint16_t, %hu, 14, r16, g16, vl);
 
   VSETMAX(e32, m4);
   read_vl(vl);
   asm volatile("vid.v v8");
   uint32_t *r32 = (uint32_t *)snrt_l1alloc(vl * sizeof(uint32_t));
   asm volatile("vse32.v v8, (%0)" ::"r"(r32) : "memory");
-  VID_CHECK(15, uint32_t, r32, vl, i);
+  GOLD(uint32_t, g32, vl, i);
+  VMCMP(uint32_t, %u, 15, r32, g32, vl);
 
 #if ELEN == 64
   VSETMAX(e64, m8);
@@ -163,7 +157,8 @@ void TEST_CASE4(void) {
   asm volatile("vid.v v8");
   uint64_t *r64 = (uint64_t *)snrt_l1alloc(vl * sizeof(uint64_t));
   asm volatile("vse64.v v8, (%0)" ::"r"(r64) : "memory");
-  VID_CHECK(16, uint64_t, r64, vl, i);
+  GOLD(uint64_t, g64, vl, i);
+  VMCMP(uint64_t, %lu, 16, r64, g64, vl);
 #endif
 };
 
@@ -193,7 +188,8 @@ void TEST_CASE5(void) {
   asm volatile("vid.v v8, v0.t");
   uint8_t *r8 = (uint8_t *)snrt_l1alloc(vl * sizeof(uint8_t));
   asm volatile("vse8.v v8, (%0)" ::"r"(r8) : "memory");
-  VID_CHECK(17, uint8_t, r8, vl, (i % 3 == 0) ? i : 0xEF);
+  GOLD(uint8_t, g8, vl, (i % 3 == 0) ? i : 0xEF);
+  VMCMP(uint8_t, %hhu, 17, r8, g8, vl);
 
   VSETMAX(e32, m8);
   read_vl(vl);
@@ -201,7 +197,8 @@ void TEST_CASE5(void) {
   asm volatile("vid.v v8, v0.t");
   uint32_t *r32 = (uint32_t *)snrt_l1alloc(vl * sizeof(uint32_t));
   asm volatile("vse32.v v8, (%0)" ::"r"(r32) : "memory");
-  VID_CHECK(18, uint32_t, r32, vl, (i % 3 == 0) ? i : 0xDEADBEEF);
+  GOLD(uint32_t, g32, vl, (i % 3 == 0) ? i : 0xDEADBEEF);
+  VMCMP(uint32_t, %u, 18, r32, g32, vl);
 };
 
 // vl = 0: vid must not write anything
@@ -246,7 +243,7 @@ void TEST_CASE7(void) {
 };
 
 // Run vid.v at VLMAX for the given SEW/LMUL and check every element against i
-#define VID_VLMAX_CHECK(casenum, T, EW, LMUL, STORE)                           \
+#define VID_VLMAX_CHECK(casenum, T, FMT, EW, LMUL, STORE)                      \
   do {                                                                         \
     unsigned long vl_;                                                         \
     VSETMAX(EW, LMUL);                                                         \
@@ -254,7 +251,8 @@ void TEST_CASE7(void) {
     asm volatile("vid.v v8");                                                  \
     T *r_ = (T *)snrt_l1alloc(vl_ * sizeof(T));                                \
     asm volatile(STORE " v8, (%0)" ::"r"(r_) : "memory");                      \
-    VID_CHECK(casenum, T, r_, vl_, i);                                         \
+    GOLD(T, g_, vl_, i);                                                       \
+    VMCMP(T, FMT, casenum, r_, g_, vl_);                                       \
   } while (0)
 
 // Fractional LMUL. A fractional group is still one register, but holds less
@@ -262,13 +260,13 @@ void TEST_CASE7(void) {
 // SEW <= LMUL * ELEN must hold, so mf8 at e8, mf4 at e16 and mf2 at e32 are
 // only legal with ELEN = 64.
 void TEST_CASE8(void) {
-  VID_VLMAX_CHECK(25, uint8_t, e8, mf2, "vse8.v");
-  VID_VLMAX_CHECK(26, uint8_t, e8, mf4, "vse8.v");
-  VID_VLMAX_CHECK(27, uint16_t, e16, mf2, "vse16.v");
+  VID_VLMAX_CHECK(25, uint8_t, %hhu, e8, mf2, "vse8.v");
+  VID_VLMAX_CHECK(26, uint8_t, %hhu, e8, mf4, "vse8.v");
+  VID_VLMAX_CHECK(27, uint16_t, %hu, e16, mf2, "vse16.v");
 #if ELEN == 64
-  VID_VLMAX_CHECK(28, uint8_t, e8, mf8, "vse8.v");
-  VID_VLMAX_CHECK(29, uint16_t, e16, mf4, "vse16.v");
-  VID_VLMAX_CHECK(30, uint32_t, e32, mf2, "vse32.v");
+  VID_VLMAX_CHECK(28, uint8_t, %hhu, e8, mf8, "vse8.v");
+  VID_VLMAX_CHECK(29, uint16_t, %hu, e16, mf4, "vse16.v");
+  VID_VLMAX_CHECK(30, uint32_t, %u, e32, mf2, "vse32.v");
 #endif
 
   // Masked, with a sentinel (VLMAX at e8/mf2 is 16 even with VLEN = 256)
@@ -292,7 +290,8 @@ void TEST_CASE9(void) {
                "vadd.vv v16, v8, v8");
   uint8_t *r8 = (uint8_t *)snrt_l1alloc(vl * sizeof(uint8_t));
   asm volatile("vse8.v v16, (%0)" ::"r"(r8) : "memory");
-  VID_CHECK(32, uint8_t, r8, vl, 2 * i);
+  GOLD(uint8_t, g8, vl, 2 * i);
+  VMCMP(uint8_t, %hhu, 32, r8, g8, vl);
 
   VSETMAX(e16, m8);
   read_vl(vl);
@@ -300,7 +299,8 @@ void TEST_CASE9(void) {
                "vadd.vv v16, v8, v8");
   uint16_t *r16 = (uint16_t *)snrt_l1alloc(vl * sizeof(uint16_t));
   asm volatile("vse16.v v16, (%0)" ::"r"(r16) : "memory");
-  VID_CHECK(33, uint16_t, r16, vl, 2 * i);
+  GOLD(uint16_t, g16, vl, 2 * i);
+  VMCMP(uint16_t, %hu, 33, r16, g16, vl);
 };
 
 int main(void) {
