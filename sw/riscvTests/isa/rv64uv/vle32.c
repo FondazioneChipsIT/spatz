@@ -287,6 +287,220 @@ void TEST_CASE11(void) {
   VCMP_U32(11, v1, 0, 0, 0x03, 0x04);
 }
 
+//*******Checking that vle32 leaves the tail (elements >= vl) undisturbed******//
+// The destination is filled with a sentinel (0xcafebabe) over an 8-element
+// window, then a different pattern (0x5a5a5a5a) is loaded into another
+// register so that any stale data left inside the VLSU is recognizable. The
+// partial load runs with tu/mu and vl ending in the middle of a 64-bit word:
+// elements [vl, 8) must still hold 0xcafebabe afterwards.
+//   0xcafebabe -> correct (tail untouched)
+//   0x5a5a5a5a -> tail written with stale VLSU data
+//   INP1[]     -> tail written with memory data past vl
+
+// vl = 1: tail starts at byte 4 of the first word
+void TEST_CASE12(void) {
+  volatile uint32_t INP1[] = {0xDEADBE00, 0xDEADBE9f, 0xDEADBEe4, 0xDEADBE19,
+                              0xDEADBE20, 0xDEADBE8f, 0xDEADBE2e, 0xDEADBE05};
+  VSET(8, e32, m1);
+  VLOAD_32(v1, 0xcafebabe, 0xcafebabe, 0xcafebabe, 0xcafebabe,
+               0xcafebabe, 0xcafebabe, 0xcafebabe, 0xcafebabe);
+  VLOAD_32(v2, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a,
+               0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a);
+
+  VSET_TU(1, e32, m1);
+  asm volatile("vle32.v v1, (%0)" ::"r"(INP1) : "memory");
+
+  VSET(8, e32, m1);
+  VCMP_U32(12, v1, 0xDEADBE00, 0xcafebabe, 0xcafebabe, 0xcafebabe,
+                   0xcafebabe, 0xcafebabe, 0xcafebabe, 0xcafebabe);
+}
+
+// vl = 3: tail starts at byte 4 of the second word
+void TEST_CASE13(void) {
+  volatile uint32_t INP1[] = {0xDEADBE00, 0xDEADBE9f, 0xDEADBEe4, 0xDEADBE19,
+                              0xDEADBE20, 0xDEADBE8f, 0xDEADBE2e, 0xDEADBE05};
+  VSET(8, e32, m1);
+  VLOAD_32(v1, 0xcafebabe, 0xcafebabe, 0xcafebabe, 0xcafebabe,
+               0xcafebabe, 0xcafebabe, 0xcafebabe, 0xcafebabe);
+  VLOAD_32(v2, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a,
+               0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a);
+
+  VSET_TU(3, e32, m1);
+  asm volatile("vle32.v v1, (%0)" ::"r"(INP1) : "memory");
+
+  VSET(8, e32, m1);
+  VCMP_U32(13, v1, 0xDEADBE00, 0xDEADBE9f, 0xDEADBEe4, 0xcafebabe,
+                   0xcafebabe, 0xcafebabe, 0xcafebabe, 0xcafebabe);
+}
+
+// vl = 5: tail starts at byte 4 of the third word
+void TEST_CASE14(void) {
+  volatile uint32_t INP1[] = {0xDEADBE00, 0xDEADBE9f, 0xDEADBEe4, 0xDEADBE19,
+                              0xDEADBE20, 0xDEADBE8f, 0xDEADBE2e, 0xDEADBE05};
+  VSET(8, e32, m1);
+  VLOAD_32(v1, 0xcafebabe, 0xcafebabe, 0xcafebabe, 0xcafebabe,
+               0xcafebabe, 0xcafebabe, 0xcafebabe, 0xcafebabe);
+  VLOAD_32(v2, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a,
+               0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a);
+
+  VSET_TU(5, e32, m1);
+  asm volatile("vle32.v v1, (%0)" ::"r"(INP1) : "memory");
+
+  VSET(8, e32, m1);
+  VCMP_U32(14, v1, 0xDEADBE00, 0xDEADBE9f, 0xDEADBEe4, 0xDEADBE19,
+                   0xDEADBE20, 0xcafebabe, 0xcafebabe, 0xcafebabe);
+}
+
+// vl = 5, mask 0xAA: masked-off elements and tail must both keep 0xcafebabe
+void TEST_CASE15(void) {
+  volatile uint32_t INP1[] = {0xDEADBE00, 0xDEADBE9f, 0xDEADBEe4, 0xDEADBE19,
+                              0xDEADBE20, 0xDEADBE8f, 0xDEADBE2e, 0xDEADBE05};
+  VSET(1, e8, m1);
+  VLOAD_8(v0, 0xAA);
+
+  VSET(8, e32, m1);
+  VLOAD_32(v1, 0xcafebabe, 0xcafebabe, 0xcafebabe, 0xcafebabe,
+               0xcafebabe, 0xcafebabe, 0xcafebabe, 0xcafebabe);
+  VLOAD_32(v2, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a,
+               0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a);
+
+  VSET_TU(5, e32, m1);
+  asm volatile("vle32.v v1, (%0), v0.t" ::"r"(INP1) : "memory");
+
+  VSET(8, e32, m1);
+  VCMP_U32(15, v1, 0xcafebabe, 0xDEADBE9f, 0xcafebabe, 0xDEADBE19,
+                   0xcafebabe, 0xcafebabe, 0xcafebabe, 0xcafebabe);
+}
+
+// vstart whose byte offset is not aligned to the VRF word (ELENB = 8 with RVD),
+// on a vl that spans all FUs: vl=16 e32 = 64 bytes = 2 VRF rows of 4 FUs x 8 B.
+// The elements before vstart must keep the guard value. A hang here (rather
+// than a wrong value) points at the VLSU commit catch-up logic.
+static void vle32_unaligned_vstart(int casenum, unsigned long vstart) {
+  volatile uint32_t MEM[16] __attribute__((aligned(64)));
+  for (int i = 0; i < 16; i++) MEM[i] = i + 1;
+
+  // LMUL=2 so VLMAX >= 16 also with VLEN=256 (with m1, vl would be cut to 8)
+  VSET(16, e32, m2);
+  asm volatile("vmv.v.x v2, %0" :: "r"(0xdeadbeef) : "v2", "v3");
+  asm volatile(
+      "csrw    vstart, %1\n\t"
+      "vle32.v v2, (%0)"
+      ::"r"(MEM), "r"(vstart) : "memory", "v2", "v3");
+  asm volatile("csrw vstart, 0");
+
+  if (vstart == 1) {
+    VCMP_U32(casenum, v2, 0xdeadbeef, 2, 3, 4, 5, 6, 7, 8,
+                          9, 10, 11, 12, 13, 14, 15, 16);
+  } else { // vstart == 5: byte 20, in the middle of FU 2's word
+    VCMP_U32(casenum, v2, 0xdeadbeef, 0xdeadbeef, 0xdeadbeef, 0xdeadbeef,
+                          0xdeadbeef, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16);
+  }
+}
+
+// vstart = 1 -> byte 4, middle of FU 0's word
+void TEST_CASE16(void) { vle32_unaligned_vstart(16, 1); }
+
+// vstart = 5 -> byte 20, middle of FU 2's word
+void TEST_CASE17(void) { vle32_unaligned_vstart(17, 5); }
+
+// Same as above, but vl=32 e32 = 128 B. With the double-bandwidth VLSU the
+// vector is split 64 B / 64 B between the two interfaces, so each interface
+// spans 2 VRF rows (4 FUs x 8 B) and its FUs below the starting FU are a full
+// row ahead. On the standard VLSU this covers 4 rows on one interface.
+// LMUL=4 so VLMAX >= 32 also with VLEN=256.
+static void vle32_unaligned_vstart_long(int casenum, unsigned long vstart) {
+  // MEM is reused for the read-back to keep the frame small: main's frame plus
+  // this one plus printf must fit in the 1 KiB per-core stack
+  volatile uint32_t MEM[32] __attribute__((aligned(64)));
+  volatile uint32_t *RES = MEM;
+  for (int i = 0; i < 32; i++) MEM[i] = i + 1;
+
+  VSET(32, e32, m4);
+  asm volatile("vmv.v.x v4, %0" :: "r"(0xdeadbeef) : "v4", "v5", "v6", "v7");
+  asm volatile(
+      "csrw    vstart, %1\n\t"
+      "vle32.v v4, (%0)"
+      ::"r"(MEM), "r"(vstart) : "memory", "v4", "v5", "v6", "v7");
+  asm volatile("csrw vstart, 0");
+  asm volatile("vse32.v v4, (%0)" ::"r"(RES) : "memory");
+
+  uint32_t *gold = (uint32_t *)snrt_l1alloc(32 * sizeof(uint32_t));
+  for (int i = 0; i < 32; i++)
+    gold[i] = (i < (int)vstart) ? 0xdeadbeef : (uint32_t)(i + 1);
+  VMCMP(uint32_t, %u, casenum, RES, gold, 32);
+}
+
+// vstart = 5 -> byte 20: interface 0, middle of FU 2's word, FUs 0-1 a row ahead
+void TEST_CASE18(void) { vle32_unaligned_vstart_long(18, 5); }
+
+// vstart = 21 -> byte 84: interface 1 (local byte 20), same pattern there;
+// interface 0 has nothing to do
+void TEST_CASE19(void) { vle32_unaligned_vstart_long(19, 21); }
+
+// vstart = 9 -> byte 36: interface 0 row 1 (local byte 36, middle of FU 0's
+// word), so interface 0 writes 1 row while interface 1 writes 2. After the
+// first paired write, interface 1 must be able to write its second row alone.
+void TEST_CASE20(void) { vle32_unaligned_vstart_long(20, 9); }
+
+// Same layout as the vl=32 tests above, but the destination is consumed by a
+// VFU instruction issued right after the load (RAW through the scoreboard).
+// With the double-bandwidth VLSU, vstart=21 makes interface 1 write alone and
+// vstart=9 makes its second row go out alone; the vadd must still wait for
+// those writes. Expected: 2*0xdeadbeef (mod 2^32) below vstart, 2*(i+1) above.
+static void vle32_vstart_raw(int casenum, unsigned long vstart) {
+  volatile uint32_t MEM[32] __attribute__((aligned(64)));
+  volatile uint32_t *RES = MEM; // reused for the read-back (stack space)
+  for (int i = 0; i < 32; i++) MEM[i] = i + 1;
+
+  VSET(32, e32, m4);
+  asm volatile("vmv.v.x v4, %0\n\t"
+               "vmv.v.i v8, 0"
+               :: "r"(0xdeadbeef) : "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11");
+  asm volatile(
+      "csrw    vstart, %1\n\t"
+      "vle32.v v4, (%0)\n\t"
+      "vadd.vv v8, v4, v4"
+      ::"r"(MEM), "r"(vstart) : "memory", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11");
+  asm volatile("csrw vstart, 0");
+  asm volatile("vse32.v v8, (%0)" ::"r"(RES) : "memory");
+
+  uint32_t *gold = (uint32_t *)snrt_l1alloc(32 * sizeof(uint32_t));
+  for (int i = 0; i < 32; i++)
+    gold[i] = (i < (int)vstart) ? (uint32_t)(0xdeadbeefu * 2u) : (uint32_t)(2 * (i + 1));
+  VMCMP(uint32_t, %u, casenum, RES, gold, 32);
+}
+
+// vstart = 21 -> byte 84: only interface 1 writes (double-bandwidth VLSU)
+void TEST_CASE21(void) { vle32_vstart_raw(21, 21); }
+
+// vstart = 9 -> byte 36: interface 1's second row is written alone
+void TEST_CASE22(void) { vle32_vstart_raw(22, 9); }
+
+// Single-row load with vstart in FU 2: vl=8 e32 = one VRF row. With vstart=5
+// FUs 0 and 1 have no work at all. Load counterpart of vse32 TEST_CASE12.
+static void vle32_single_row_vstart(int casenum, unsigned long vstart) {
+  volatile uint32_t MEM[8] __attribute__((aligned(64)));
+  for (int i = 0; i < 8; i++) MEM[i] = i + 1;
+
+  VSET(8, e32, m1);
+  asm volatile("vmv.v.x v2, %0" :: "r"(0xdeadbeef) : "v2");
+  asm volatile(
+      "csrw    vstart, %1\n\t"
+      "vle32.v v2, (%0)"
+      ::"r"(MEM), "r"(vstart) : "memory", "v2");
+  asm volatile("csrw vstart, 0");
+  asm volatile("vse32.v v2, (%0)" ::"r"(MEM) : "memory");
+
+  uint32_t *gold = (uint32_t *)snrt_l1alloc(8 * sizeof(uint32_t));
+  for (int i = 0; i < 8; i++)
+    gold[i] = (i < (int)vstart) ? 0xdeadbeef : (uint32_t)(i + 1);
+  VMCMP(uint32_t, %u, casenum, MEM, gold, 8);
+}
+
+// vstart = 5 -> byte 20: FUs 0-1 idle, FU 2 mid-word, FU 3 catches up
+void TEST_CASE23(void) { vle32_single_row_vstart(23, 5); }
+
 int main(void) {
   INIT_CHECK();
   enable_vec();
@@ -302,6 +516,18 @@ int main(void) {
   TEST_CASE9();
   TEST_CASE10();
   TEST_CASE11();
+  TEST_CASE12();
+  TEST_CASE13();
+  TEST_CASE14();
+  TEST_CASE15();
+  TEST_CASE16();
+  TEST_CASE17();
+  TEST_CASE18();
+  TEST_CASE19();
+  TEST_CASE20();
+  TEST_CASE21();
+  TEST_CASE22();
+  TEST_CASE23();
 
   EXIT_CHECK();
 }

@@ -627,6 +627,169 @@ void TEST_CASE10(void) {
   VCMP_U32(21, v9, 0x40800000, 0x40800000, 0x40800000, 0x40800000);   // 3.0 + 1.0 = 4.0
 }
 
+// D14: widening of special narrow operands (+-0, subnormals, +-Inf).
+// Wide operand is +0, so the result is exactly the widened narrow operand.
+// -0 is not used: +0 + -0 = +0 would hide the sign.
+void TEST_CASE11(void) {
+  VSET(8, e16, m4);
+  VLOAD_32(v4, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+           0x00000000, 0x00000000, 0x00000000);
+  //            +0      -minsub minsub  maxsub  minnorm +Inf    -Inf    1.0
+  VLOAD_16(v8, 0x0000, 0x8001, 0x0001, 0x03ff, 0x0400, 0x7c00, 0xfc00, 0x3c00);
+  CLEAR_FFLAGS;
+  // CHECK_FFLAGS(0);
+  asm volatile("vfwadd.wv v16, v4, v8");
+  VCMP_U32(22, v16, 0x00000000, 0xb3800000, 0x33800000, 0x387fc000, 0x38800000,
+           0x7f800000, 0xff800000, 0x3f800000);
+  // CHECK_FFLAGS(0);
+
+#if ELEN == 64
+  VSET(8, e32, m4);
+  VLOAD_64(v4, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000,
+           0x0000000000000000, 0x0000000000000000, 0x0000000000000000,
+           0x0000000000000000, 0x0000000000000000);
+  //            +0          -minsub     minsub      maxsub
+  //            minnorm     +Inf        -Inf        1.0
+  VLOAD_32(v8, 0x00000000, 0x80000001, 0x00000001, 0x007fffff, 0x00800000,
+           0x7f800000, 0xff800000, 0x3f800000);
+  CLEAR_FFLAGS;
+  asm volatile("vfwadd.wv v16, v4, v8");
+  VCMP_U64(23, v16, 0x0000000000000000, 0xb6a0000000000000, 0x36a0000000000000,
+           0x380fffffc0000000, 0x3810000000000000, 0x7ff0000000000000,
+           0xfff0000000000000, 0x3ff0000000000000);
+  // CHECK_FFLAGS(0);
+#endif
+};
+
+// Read fflags and keep only the NV bit. fflags are not compared for equality:
+// unused fpnew SIMD lanes can raise spurious flags, so only check that NV is
+// raised when it must be. Read after the VCMP that follows the instruction:
+// the VFU status reaches fcsr one cycle after the instruction stops counting
+// as running, so an frflags issued right after the vector op can miss it.
+#define NV_FLAG(VAR)                                                           \
+  do {                                                                         \
+    asm volatile("frflags %0" : "=r"(VAR));                                    \
+    VAR &= NV;                                                                 \
+  } while (0)
+
+// D14: widening of special narrow operands, FP16 -> FP32, for the forms not
+// covered by TEST_CASE11 (.vv, .vf, .wf), plus NaNs and the sign of zero.
+// Without the fix the widening only re-biases the exponent: -0 and subnormals
+// become normal numbers, Inf and NaN become finite.
+void TEST_CASE12(void) {
+  unsigned int ff;
+  float fscalar_16;
+  CHANGE_RM(RM_RNE);
+
+  // .vv: both operands narrow
+  VSET(8, e16, m1);
+  //            -0      -0      qNaN    sNaN    +Inf    +Inf    -minsub minsub
+  VLOAD_16(v4, 0x8000, 0x8000, 0x7e00, 0x7c01, 0x7c00, 0x7c00, 0x8001, 0x0001);
+  //            -0      +0      1.0     1.0     -Inf    1.0     -minsub maxsub
+  VLOAD_16(v6, 0x8000, 0x0000, 0x3c00, 0x3c00, 0xfc00, 0x3c00, 0x8001, 0x03ff);
+  CLEAR_FFLAGS;
+  asm volatile("vfwadd.vv v16, v4, v6");
+  //             -0          +0          cNaN        cNaN (NV)
+  //             cNaN (NV)   +Inf        -2^-23      2^-14 (minnorm)
+  VCMP_U32(24, v16, 0x80000000, 0x00000000, 0x7fc00000, 0x7fc00000,
+           0x7fc00000, 0x7f800000, 0xb4000000, 0x38800000);
+  NV_FLAG(ff);
+  XCMP(25, ff, NV);
+
+  // .vf: subnormal scalar, widened by the same path as the vector operand
+  VSET(4, e16, m1);
+  //            +0      -0      maxsub  -Inf
+  VLOAD_16(v4, 0x0000, 0x8000, 0x03ff, 0xfc00);
+  BOX_HALF_IN_FLOAT(fscalar_16, 0x0001); // minsub
+  asm volatile("vfwadd.vf v16, v4, %[A]" ::[A] "f"(fscalar_16));
+  //             2^-24       2^-24       2^-14       -Inf
+  VCMP_U32(26, v16, 0x33800000, 0x33800000, 0x38800000, 0xff800000);
+
+  // .vf: sNaN scalar
+  VSET(4, e16, m1);
+  //            1.0     -0      +Inf    minsub
+  VLOAD_16(v4, 0x3c00, 0x8000, 0x7c00, 0x0001);
+  BOX_HALF_IN_FLOAT(fscalar_16, 0x7c01); // sNaN
+  CLEAR_FFLAGS;
+  asm volatile("vfwadd.vf v16, v4, %[A]" ::[A] "f"(fscalar_16));
+  VCMP_U32(27, v16, 0x7fc00000, 0x7fc00000, 0x7fc00000, 0x7fc00000);
+  NV_FLAG(ff);
+  XCMP(28, ff, NV);
+
+  // .wf: -0 scalar must stay -0 after widening
+  VSET(4, e16, m1);
+  //            -0          +0          1.0         qNaN
+  VLOAD_32(v8, 0x80000000, 0x00000000, 0x3f800000, 0x7fc00000);
+  BOX_HALF_IN_FLOAT(fscalar_16, 0x8000); // -0
+  asm volatile("vfwadd.wf v16, v8, %[A]" ::[A] "f"(fscalar_16));
+  //             -0          +0          1.0         cNaN
+  VCMP_U32(29, v16, 0x80000000, 0x00000000, 0x3f800000, 0x7fc00000);
+};
+
+// Same as TEST_CASE12, FP32 -> FP64
+void TEST_CASE13(void) {
+#if ELEN == 64
+  unsigned int ff;
+  float fscalar_32;
+  CHANGE_RM(RM_RNE);
+
+  // .vv: both operands narrow
+  VSET(8, e32, m1);
+  //            -0          -0          qNaN        sNaN
+  //            +Inf        +Inf        -minsub     minsub
+  VLOAD_32(v4, 0x80000000, 0x80000000, 0x7fc00000, 0x7f800001, 0x7f800000,
+           0x7f800000, 0x80000001, 0x00000001);
+  //            -0          +0          1.0         1.0
+  //            -Inf        1.0         -minsub     maxsub
+  VLOAD_32(v6, 0x80000000, 0x00000000, 0x3f800000, 0x3f800000, 0xff800000,
+           0x3f800000, 0x80000001, 0x007fffff);
+  CLEAR_FFLAGS;
+  asm volatile("vfwadd.vv v16, v4, v6");
+  //             -0                  +0                  cNaN
+  //             cNaN (NV)           cNaN (NV)           +Inf
+  //             -2^-148             2^-126 (minnorm)
+  VCMP_U64(30, v16, 0x8000000000000000, 0x0000000000000000, 0x7ff8000000000000,
+           0x7ff8000000000000, 0x7ff8000000000000, 0x7ff0000000000000,
+           0xb6b0000000000000, 0x3810000000000000);
+  NV_FLAG(ff);
+  XCMP(31, ff, NV);
+
+  // .vf: subnormal scalar
+  VSET(4, e32, m1);
+  //            +0          -0          maxsub      -Inf
+  VLOAD_32(v4, 0x00000000, 0x80000000, 0x007fffff, 0xff800000);
+  BOX_FLOAT_IN_FLOAT(fscalar_32, 0x00000001); // minsub
+  asm volatile("vfwadd.vf v16, v4, %[A]" ::[A] "f"(fscalar_32));
+  //             2^-149              2^-149              2^-126
+  //             -Inf
+  VCMP_U64(32, v16, 0x36a0000000000000, 0x36a0000000000000, 0x3810000000000000,
+           0xfff0000000000000);
+
+  // .vf: sNaN scalar
+  VSET(4, e32, m1);
+  //            1.0         -0          +Inf        minsub
+  VLOAD_32(v4, 0x3f800000, 0x80000000, 0x7f800000, 0x00000001);
+  BOX_FLOAT_IN_FLOAT(fscalar_32, 0x7f800001); // sNaN
+  CLEAR_FFLAGS;
+  asm volatile("vfwadd.vf v16, v4, %[A]" ::[A] "f"(fscalar_32));
+  VCMP_U64(33, v16, 0x7ff8000000000000, 0x7ff8000000000000, 0x7ff8000000000000,
+           0x7ff8000000000000);
+  NV_FLAG(ff);
+  XCMP(34, ff, NV);
+
+  // .wf: -0 scalar must stay -0 after widening
+  VSET(4, e32, m1);
+  //            -0                  +0                  1.0
+  //            qNaN
+  VLOAD_64(v8, 0x8000000000000000, 0x0000000000000000, 0x3ff0000000000000,
+           0x7ff8000000000000);
+  BOX_FLOAT_IN_FLOAT(fscalar_32, 0x80000000); // -0
+  asm volatile("vfwadd.wf v16, v8, %[A]" ::[A] "f"(fscalar_32));
+  VCMP_U64(35, v16, 0x8000000000000000, 0x0000000000000000, 0x3ff0000000000000,
+           0x7ff8000000000000);
+#endif
+};
+
 int main(void) {
   INIT_CHECK();
   enable_vec();
@@ -643,6 +806,9 @@ int main(void) {
   TEST_CASE8();
   TEST_CASE9();
   TEST_CASE10();
+  TEST_CASE11();
+  TEST_CASE12();
+  TEST_CASE13();
 
   EXIT_CHECK();
 }

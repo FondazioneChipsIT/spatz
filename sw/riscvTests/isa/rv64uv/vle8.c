@@ -268,6 +268,126 @@ void TEST_CASE12(void) {
   VCMP_U8(12, v4, 5, 6, 7, 8);
 }
 
+//*******Checking that vle8 leaves the tail (elements >= vl) undisturbed******//
+// The destination is filled with a sentinel (0xee) over a 16-element window,
+// then a different pattern (0x5a) is loaded into another register so that any
+// stale data left inside the VLSU is recognizable. The partial load runs with
+// tu/mu and vl ending in the middle of a 64-bit word: elements [vl, 16) must
+// still hold 0xee afterwards.
+//   0xee   -> correct (tail untouched)
+//   0x5a   -> tail written with stale VLSU data
+//   INP1[] -> tail written with memory data past vl
+
+// vl = 1: tail starts at byte 1 of the first word
+void TEST_CASE13(void) {
+  volatile uint8_t INP1[] = {0x00, 0x9f, 0xe4, 0x19, 0x20, 0x8f, 0x2e, 0x05,
+                             0xe0, 0xf9, 0xaa, 0x71, 0xf0, 0xc3, 0x94, 0xbb};
+  VSET(16, e8, m1);
+  VLOAD_8(v1, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee,
+              0xee, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee);
+  VLOAD_8(v2, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a,
+              0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a);
+
+  VSET_TU(1, e8, m1);
+  asm volatile("vle8.v v1, (%0)" ::"r"(INP1) : "memory");
+
+  VSET(16, e8, m1);
+  VCMP_U8(13, v1, 0x00, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee,
+                 0xee, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee);
+}
+
+// vl = 5: tail starts at byte 5 of the first word
+void TEST_CASE14(void) {
+  volatile uint8_t INP1[] = {0x00, 0x9f, 0xe4, 0x19, 0x20, 0x8f, 0x2e, 0x05,
+                             0xe0, 0xf9, 0xaa, 0x71, 0xf0, 0xc3, 0x94, 0xbb};
+  VSET(16, e8, m1);
+  VLOAD_8(v1, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee,
+              0xee, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee);
+  VLOAD_8(v2, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a,
+              0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a);
+
+  VSET_TU(5, e8, m1);
+  asm volatile("vle8.v v1, (%0)" ::"r"(INP1) : "memory");
+
+  VSET(16, e8, m1);
+  VCMP_U8(14, v1, 0x00, 0x9f, 0xe4, 0x19, 0x20, 0xee, 0xee, 0xee,
+                 0xee, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee);
+}
+
+// vl = 11: tail starts at byte 3 of the second word
+void TEST_CASE15(void) {
+  volatile uint8_t INP1[] = {0x00, 0x9f, 0xe4, 0x19, 0x20, 0x8f, 0x2e, 0x05,
+                             0xe0, 0xf9, 0xaa, 0x71, 0xf0, 0xc3, 0x94, 0xbb};
+  VSET(16, e8, m1);
+  VLOAD_8(v1, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee,
+              0xee, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee);
+  VLOAD_8(v2, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a,
+              0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a);
+
+  VSET_TU(11, e8, m1);
+  asm volatile("vle8.v v1, (%0)" ::"r"(INP1) : "memory");
+
+  VSET(16, e8, m1);
+  VCMP_U8(15, v1, 0x00, 0x9f, 0xe4, 0x19, 0x20, 0x8f, 0x2e, 0x05,
+                 0xe0, 0xf9, 0xaa, 0xee, 0xee, 0xee, 0xee, 0xee);
+}
+
+// vl = 11, mask 0xAA: masked-off elements and tail must both keep 0xee
+void TEST_CASE16(void) {
+  volatile uint8_t INP1[] = {0x00, 0x9f, 0xe4, 0x19, 0x20, 0x8f, 0x2e, 0x05,
+                             0xe0, 0xf9, 0xaa, 0x71, 0xf0, 0xc3, 0x94, 0xbb};
+  VSET(2, e8, m1);
+  VLOAD_8(v0, 0xAA, 0xAA);
+
+  VSET(16, e8, m1);
+  VLOAD_8(v1, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee,
+              0xee, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee);
+  VLOAD_8(v2, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a,
+              0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a);
+
+  VSET_TU(11, e8, m1);
+  asm volatile("vle8.v v1, (%0), v0.t" ::"r"(INP1) : "memory");
+
+  VSET(16, e8, m1);
+  VCMP_U8(16, v1, 0xee, 0x9f, 0xee, 0x19, 0xee, 0x8f, 0xee, 0x05,
+                  0xee, 0xf9, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee);
+}
+
+// vstart not aligned to the VRF word (ELENB = 8 with RVD) with 1-byte
+// elements, on a vl that spans several rows: vl=128 e8 = 128 B = 4 rows on the
+// standard VLSU, 2 rows per interface on the double-bandwidth VLSU.
+// LMUL=4 so VLMAX >= 128 also with VLEN=256. Bytes below vstart keep the
+// guard (170); the rest must match memory.
+static void vle8_unaligned_vstart(int casenum, unsigned long vstart) {
+  volatile uint8_t MEM[128] __attribute__((aligned(64)));
+  volatile uint8_t *RES = MEM; // reused for the read-back (stack space)
+  for (int i = 0; i < 128; i++) MEM[i] = (uint8_t)(i * 3 + 1);
+
+  VSET(128, e8, m4);
+  asm volatile("vmv.v.x v4, %0" :: "r"(170) : "v4", "v5", "v6", "v7");
+  asm volatile(
+      "csrw   vstart, %1\n\t"
+      "vle8.v v4, (%0)"
+      ::"r"(MEM), "r"(vstart) : "memory", "v4", "v5", "v6", "v7");
+  asm volatile("csrw vstart, 0");
+  asm volatile("vse8.v v4, (%0)" ::"r"(RES) : "memory");
+
+  uint8_t *gold = (uint8_t *)snrt_l1alloc(128 * sizeof(uint8_t));
+  for (int i = 0; i < 128; i++)
+    gold[i] = (i < (int)vstart) ? 170 : (uint8_t)(i * 3 + 1);
+  VMCMP(uint8_t, %hhu, casenum, RES, gold, 128);
+}
+
+// vstart = 3 -> byte 3, middle of FU 0's word
+void TEST_CASE17(void) { vle8_unaligned_vstart(17, 3); }
+
+// vstart = 13 -> byte 13, middle of FU 1's word; FU 0 a row ahead
+void TEST_CASE18(void) { vle8_unaligned_vstart(18, 13); }
+
+// vstart = 45 -> byte 45: row 1 (standard) / interface 0 row 1 (double-bw),
+// middle of FU 1's word
+void TEST_CASE19(void) { vle8_unaligned_vstart(19, 45); }
+
 int main(void) {
   INIT_CHECK();
   enable_vec();
@@ -284,6 +404,13 @@ int main(void) {
   TEST_CASE10();
   TEST_CASE11();
   TEST_CASE12();
+  TEST_CASE13();
+  TEST_CASE14();
+  TEST_CASE15();
+  TEST_CASE16();
+  TEST_CASE17();
+  TEST_CASE18();
+  TEST_CASE19();
 
   EXIT_CHECK();
 }
