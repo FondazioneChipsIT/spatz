@@ -39,14 +39,11 @@ static long mscal_ref(const uint8_t *vs2, const uint8_t *v0, int masked,
   return (MSCAL_OP == OP_CPOP) ? cnt : first;
 }
 
-static void mscal_check(int casenum, long got, long exp, unsigned long vl) {
-  if (got != exp) {
-    printf("[TC %d] FAILED. Got %ld, expected %ld (vl = %lu).\n", casenum, got,
-           exp, vl);
-    num_failed++;
-  } else {
-    printf("[TC %d] PASSED.\n", casenum);
-  }
+// A function, not XCMP inline: XCMP returns on a failure, so this way a
+// failing check only ends itself and the rest of the TEST_CASE still runs.
+// The values fit in an int (at most VLEN, or -1), which XCMP prints.
+static void mscal_check(int casenum, long got, long exp) {
+  XCMP(casenum, (int)got, (int)exp);
 }
 
 // Naive tests, one byte (vl = 8)
@@ -55,23 +52,23 @@ void TEST_CASE1(void) {
   VSET(8, e8, m1);
   VLOAD_8(v16, 0x34);
   asm volatile("vcpop.m %0, v16" : "=r"(r));
-  mscal_check(1, r, 3, 8);
+  mscal_check(1, r, 3);
   VSET(8, e8, m1);
   VLOAD_8(v16, 0x00);
   asm volatile("vcpop.m %0, v16" : "=r"(r));
-  mscal_check(2, r, 0, 8);
+  mscal_check(2, r, 0);
   VSET(8, e8, m1);
   VLOAD_8(v16, 0x01);
   asm volatile("vcpop.m %0, v16" : "=r"(r));
-  mscal_check(3, r, 1, 8);
+  mscal_check(3, r, 1);
   VSET(8, e8, m1);
   VLOAD_8(v16, 0x80);
   asm volatile("vcpop.m %0, v16" : "=r"(r));
-  mscal_check(4, r, 1, 8);
+  mscal_check(4, r, 1);
   VSET(8, e8, m1);
   VLOAD_8(v16, 0xFF);
   asm volatile("vcpop.m %0, v16" : "=r"(r));
-  mscal_check(5, r, 8, 8);
+  mscal_check(5, r, 8);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -121,7 +118,7 @@ void TEST_CASE1(void) {
       asm volatile("vcpop.m %0, v16, v0.t" : "=r"(res_));                      \
     else                                                                       \
       asm volatile("vcpop.m %0, v16" : "=r"(res_));                            \
-    mscal_check(casenum, res_, mscal_ref(s_, m_, MASKED, vl_), vl_);           \
+    mscal_check(casenum, res_, mscal_ref(s_, m_, MASKED, vl_));           \
   } while (0)
 
 #define BIG 4096 // larger than any VLMAX: vsetvli clamps it to VLMAX
@@ -202,10 +199,10 @@ void TEST_CASE6(void) {
   VSET(0, e8, m1);
   r = 12345;
   asm volatile("vcpop.m %0, v16" : "+r"(r));
-  mscal_check(44, r, 0, 0);
+  mscal_check(44, r, 0);
   r = 12345;
   asm volatile("vcpop.m %0, v16, v0.t" : "+r"(r));
-  mscal_check(45, r, 0, 0);
+  mscal_check(45, r, 0);
   VSET(16, e8, m1);
 }
 
@@ -230,8 +227,8 @@ void TEST_CASE7(void) {
   asm volatile("vcpop.m %0, v16\n"
                "vcpop.m %1, v24"
                : "=&r"(a), "=&r"(b));
-  mscal_check(46, a, mscal_ref(s1, s1, 0, vl), vl);
-  mscal_check(47, b, mscal_ref(s2, s2, 0, vl), vl);
+  mscal_check(46, a, mscal_ref(s1, s1, 0, vl));
+  mscal_check(47, b, mscal_ref(s2, s2, 0, vl));
 }
 
 // The usual use (strlen-like): vmseq writes the mask through the compare path,
@@ -255,7 +252,7 @@ void TEST_CASE8(void) {
                "vcpop.m %0, v16\n"
                "addi %0, %0, 100"
                : "=r"(r));
-  mscal_check(48, r, mscal_ref(s, s, 0, vl) + 100, vl);
+  mscal_check(48, r, mscal_ref(s, s, 0, vl) + 100);
 }
 
 // RAW from another new mask instruction: vmsbf.m sets the bits before the
@@ -275,7 +272,7 @@ void TEST_CASE9(void) {
   asm volatile("vmsbf.m v8, v16\n"
                "vcpop.m %0, v8"
                : "=r"(r));
-  mscal_check(49, r, (vl > 166) ? 166 : (long)vl, vl);
+  mscal_check(49, r, (vl > 166) ? 166 : (long)vl);
 }
 
 // Responses from different sources interleaved, in one asm block and into
@@ -308,10 +305,10 @@ void TEST_CASE10(void) {
                "vsetvli %[d], %[avl], e16, m2, ta, ma"
                : [a] "=&r"(a), [b] "=&r"(b), [c] "=&r"(c), [d] "=&r"(d)
                : [big] "r"(4096L), [avl] "r"(23L));
-  mscal_check(50, a, mscal_ref(s, s, 0, vl), vl);
-  mscal_check(51, b, 0, 0);
-  mscal_check(52, c, (long)(int32_t)0x87654321, 1);
-  mscal_check(53, d, 23, 23);
+  mscal_check(50, a, mscal_ref(s, s, 0, vl));
+  mscal_check(51, b, 0);
+  mscal_check(52, c, (long)(int32_t)0x87654321);
+  mscal_check(53, d, 23);
 }
 
 // The same rd twice: a long vcpop.m into rd, then vcpop.m at vl = 0 into the
@@ -333,7 +330,7 @@ void TEST_CASE11(void) {
                "vcpop.m %[r], v16"
                : [r] "=&r"(r)
                : [big] "r"(4096L));
-  mscal_check(54, r, 0, 0);
+  mscal_check(54, r, 0);
 }
 
 // rd = x0: legal, the result is discarded. Snitch marks rd busy for this
@@ -353,7 +350,7 @@ void TEST_CASE12(void) {
   asm volatile("vcpop.m x0, v16\n"
                "addi %0, x0, 7"
                : "=r"(r));
-  mscal_check(55, r, 7, vl);
+  mscal_check(55, r, 7);
 }
 
 // vs2 == v0 with v0.t (legal: the result is a scalar). Both read ports read
@@ -371,7 +368,7 @@ void TEST_CASE13(void) {
   VSETMAX(e8, m8);
   read_vl(vl);
   asm volatile("vcpop.m %0, v0, v0.t" : "=r"(r));
-  mscal_check(56, r, mscal_ref(m, m, 1, vl), vl);
+  mscal_check(56, r, mscal_ref(m, m, 1, vl));
 }
 
 // A masked and an unmasked instruction back to back, in both orders, into
@@ -400,13 +397,13 @@ void TEST_CASE14(void) {
   asm volatile("vcpop.m %0, v16, v0.t\n"
                "vcpop.m %1, v24"
                : "=&r"(a), "=&r"(b));
-  mscal_check(57, a, mscal_ref(s1, m, 1, vl), vl);
-  mscal_check(58, b, mscal_ref(s2, m, 0, vl), vl);
+  mscal_check(57, a, mscal_ref(s1, m, 1, vl));
+  mscal_check(58, b, mscal_ref(s2, m, 0, vl));
   asm volatile("vcpop.m %0, v24\n"
                "vcpop.m %1, v16, v0.t"
                : "=&r"(b), "=&r"(a));
-  mscal_check(59, a, mscal_ref(s1, m, 1, vl), vl);
-  mscal_check(60, b, mscal_ref(s2, m, 0, vl), vl);
+  mscal_check(59, a, mscal_ref(s1, m, 1, vl));
+  mscal_check(60, b, mscal_ref(s2, m, 0, vl));
 }
 
 int main(void) {
