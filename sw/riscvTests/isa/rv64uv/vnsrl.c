@@ -402,19 +402,14 @@ void TEST_CASE10(void) {
 #define NSHIFT(DT, ST, SST, x, s) ((DT)((ST)(x) >> ((s) & (8 * sizeof(ST) - 1))))
 
 // Compare n elements of an in-memory buffer against a golden value computed
-// from the element index i. Used where VCMP_* (32 elements max) is too small.
+// from the element index i. Used where VCMP_* (32 elements max) is too small:
+// the golden values go into a buffer, which VMCMP compares element-wise.
 #define WV_CHECK(casenum, T, buf, n, expr)                                     \
   do {                                                                         \
-    for (unsigned int i = 0; i < (n); i++) {                                   \
-      T exp = (T)(expr);                                                       \
-      if (buf[i] != exp) {                                                     \
-        printf("[TC %d] Index %u FAILED. Got 0x%lx, expected 0x%lx.\n",        \
-               casenum, i, (unsigned long)buf[i], (unsigned long)exp);         \
-        num_failed++;                                                          \
-        return;                                                                \
-      }                                                                        \
-    }                                                                          \
-    printf("[TC %d] PASSED.\n", casenum);                                      \
+    T *gold_ = (T *)snrt_l1alloc((n) * sizeof(T));                             \
+    for (unsigned int i = 0; i < (n); i++)                                     \
+      gold_[i] = (T)(expr);                                                    \
+    VMCMP(T, "%u", casenum, buf, gold_, (n));                                  \
   } while (0)
 
 // Run vnsrl.wv VD, VS2, VS1 at VLMAX for the given (destination) SEW/LMUL and
