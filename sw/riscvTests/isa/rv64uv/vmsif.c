@@ -28,10 +28,15 @@ static const uint8_t mask3_[3] = {0x6D, 0xDB, 0xB6};
 
 // Checks the first nbytes of the result against a C reference, one byte at a
 // time: bits < vl exactly, bits >= vl must be either the old value or 1.
-// Prints the first wrong byte and counts one failure.
+// A tail bit is legal iff (got | ~old) is 1, so each tail bit of the result
+// is folded to that before VMCMP compares it with an all-ones golden tail.
+// On a FAILED byte, VMCMP prints the folded value: its tail bits read 0 where
+// an old 1 was cleared.
 static void mset_verify(int casenum, const uint8_t *res, const uint8_t *vs2,
                         const uint8_t *v0, const uint8_t *old, int masked,
                         unsigned vl, unsigned nbytes) {
+  uint8_t *got_ = (uint8_t *)snrt_l1alloc(nbytes);
+  uint8_t *gold_ = (uint8_t *)snrt_l1alloc(nbytes);
   unsigned found = 0;
   for (unsigned k = 0; k < nbytes; k++) {
     unsigned lo = 8 * k;
@@ -52,24 +57,11 @@ static void mset_verify(int casenum, const uint8_t *res, const uint8_t *vs2,
     }
     if (set)
       found = 1;
-    unsigned exp = ((f & act) | (old[k] & ~act)) & valid;
-    unsigned got = res[k];
-    if ((got & valid) != exp) {
-      printf("[TC %d] Byte %u FAILED. Got 0x%02x, expected 0x%02x in bits "
-             "0x%02x (below vl = %u).\n",
-             casenum, k, got & valid, exp, valid, vl);
-      num_failed++;
-      return;
-    }
-    if (~got & old[k] & ~valid & 0xFFu) {
-      printf("[TC %d] Tail byte %u FAILED. Got 0x%02x, old 0x%02x: bits "
-             "0x%02x (>= vl = %u) must keep their old value or be 1.\n",
-             casenum, k, got, old[k], ~valid & 0xFFu, vl);
-      num_failed++;
-      return;
-    }
+    unsigned tail = ~valid & 0xFFu;
+    got_[k] = (uint8_t)((res[k] & valid) | ((res[k] | ~old[k]) & tail));
+    gold_[k] = (uint8_t)((((f & act) | (old[k] & ~act)) & valid) | tail);
   }
-  printf("[TC %d] PASSED.\n", casenum);
+  VMCMP(uint8_t, "%u", casenum, got_, gold_, nbytes);
 }
 
 // Naive tests, one byte (vl = 8)
@@ -310,15 +302,10 @@ void TEST_CASE8(void) {
   asm volatile("vse8.v v24, (%0)" ::"r"(rd) : "memory");
   mset_verify(46, r0, s, s, o, 0, vl, vl / 8);
   // Check the vadd against the v0 that was actually written
-  for (unsigned int i = 0; i < vl; i++) {
-    uint8_t exp = ((r0[i >> 3] >> (i & 7)) & 1) ? (uint8_t)(d[i] + 1) : d[i];
-    if (rd[i] != exp) {
-      printf("[TC 47] Index %u FAILED. Got %u, expected %u.\n", i, rd[i], exp);
-      num_failed++;
-      return;
-    }
-  }
-  printf("[TC 47] PASSED.\n");
+  uint8_t *gold = (uint8_t *)snrt_l1alloc(vl);
+  for (unsigned int i = 0; i < vl; i++)
+    gold[i] = ((r0[i >> 3] >> (i & 7)) & 1) ? (uint8_t)(d[i] + 1) : d[i];
+  VMCMP(uint8_t, "%u", 47, rd, gold, vl);
 }
 
 // vs2 == v0 with v0.t (legal: only vd may not overlap v0). Both read ports
