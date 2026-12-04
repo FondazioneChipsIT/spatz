@@ -277,8 +277,6 @@ void TEST_CASE13(void) {
 
 // Tail ending in the upper half of the last source word: 19 e8 source
 // elements, so the second (upper) pass over the source word needs bytes
-// 16..18. Exposes the widening read-tail bug (spatz_rtl_bug_notes.md, bug 6):
-// elements 16..18 come back as 0. Affects every widening op, not only vext.
 void TEST_CASE14(void) {
   VSET(24, e16, m2);
   asm volatile("vmv.v.x v4, %0" ::"r"(0xBEEF));
@@ -311,7 +309,7 @@ int main(void) {
   TEST_CASE11();
   TEST_CASE12();
   TEST_CASE13();
-  // TEST_CASE14(); BUG
+  TEST_CASE14();
 
   EXIT_CHECK();
 }
