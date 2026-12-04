@@ -307,11 +307,8 @@ void TEST_CASE12(void) {
   VCMP_U16(57, v4, 101, 102, 103, 132, 133, 11, 14, 263);
 }
 
-// vl = 0: no element is processed and vd must not be written. The controller
-// still sends reductions to the VFU when vl = 0, so check plain vredsum first
-// (TC 58): if it fails too, the problem is in the existing reduction path,
-// not in the widening one. Both hang on the current RTL
-// (spatz_rtl_bug_notes.md, bug 8).
+// vl = 0: no element is processed and vd must not be written. Plain vredsum
+// here, the widening variant in TEST_CASE14
 void TEST_CASE13(void) {
   VSET(2, e8, m1);
   asm volatile("vmv.v.x v28, %0" ::"r"(0xEF));
@@ -371,8 +368,8 @@ int main(void) {
   // TEST_CASE10(); BUG
   TEST_CASE11();
   TEST_CASE12();
-  // TEST_CASE13(); BUG
-  // TEST_CASE14(); BUG
+  TEST_CASE13();
+  TEST_CASE14();
   // TEST_CASE15(); BUG (doublebw only)
 
   EXIT_CHECK();
