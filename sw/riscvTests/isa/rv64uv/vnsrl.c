@@ -501,9 +501,7 @@ void TEST_CASE14(void) {
 };
 
 // vl = 27 at e8: the last vs1 word is partly filled and its upper half is
-// needed (27 mod 32 = 27 on default, 27 mod 16 = 11 on 32b). Needs the bug 6
-// fix (spatz_rtl_bug_notes.md): without it, elements 16..26 (default) are
-// shifted by 0.
+// needed (27 mod 32 = 27 on default, 27 mod 16 = 11 on 32b).
 void TEST_CASE15(void) {
   VSET(32, e8, m2);
   asm volatile("vmv.v.x v8, %0" ::"r"(0xEF));
@@ -683,12 +681,12 @@ int main(void) {
   TEST_CASE12();
   TEST_CASE13();
   TEST_CASE14();
-  // TEST_CASE15(); BUG
+  TEST_CASE15();
   TEST_CASE16();
   TEST_CASE17();
   TEST_CASE18();
   TEST_CASE19();
-  // TEST_CASE20(); BUG
+  // TEST_CASE20(); // BUG
 
   EXIT_CHECK();
 }
