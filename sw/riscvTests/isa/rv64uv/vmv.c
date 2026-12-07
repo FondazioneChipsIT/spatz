@@ -168,16 +168,55 @@ void TEST_CASE5() {
 #endif
 }
 
+volatile uint32_t trap_count;
+volatile uint32_t trap_cause;
+
+// Counts the trap, records mcause, skips the faulting instruction and returns.
+// Uses only t0/t1: every asm statement that can trap declares them clobbered.
+asm(".text\n"
+    ".align 4\n"
+    "test_trap_handler:\n"
+    "  csrr t0, mcause\n"
+    "  la   t1, trap_cause\n"
+    "  sw   t0, 0(t1)\n"
+    "  la   t1, trap_count\n"
+    "  lw   t0, 0(t1)\n"
+    "  addi t0, t0, 1\n"
+    "  sw   t0, 0(t1)\n"
+    "  csrr t0, mepc\n"
+    "  addi t0, t0, 4\n"
+    "  csrw mepc, t0\n"
+    "  mret\n");
+extern void test_trap_handler(void);
+
+// Rejected vector memory instructions must not count as outstanding. Before
+// the fix, one rejection stalled FP stores forever and 7 rejections saturated
+// the 3-bit counter and stalled every instruction.
 void TEST_CASE6(void) {
-  volatile uint8_t buf[64] __attribute__((aligned(64)));   // local: lives in L1 (stack)
+  volatile uint8_t buf[64] __attribute__((aligned(64)));
   for (int i = 0; i < 64; i++) buf[i] = 0xff;
+  volatile float fdst = 0.0f;
+  float fsrc = 1.5f;
+
+  uint32_t old_mtvec;
+  asm volatile("csrr %0, mtvec" : "=r"(old_mtvec));
+  asm volatile("csrw mtvec, %0" ::"r"(test_trap_handler));
+
   VSET(4, e8, m1);
   asm volatile("vmv.v.i v0, -1");
   register uintptr_t base asm("a0") = (uintptr_t)buf;
-  REPEAT7(asm volatile(".word 0x00050007" :: "r"(base) : "memory"));  // vle8.v v0, (a0), v0.t
-  VCMP_U8(24, v0, 0xff, 0xff, 0xff, 0xff);
+  trap_count = 0;
+  // vle8.v v0, (a0), v0.t: reserved (masked load into v0), must be rejected
+  REPEAT7(asm volatile(".word 0x00050007" ::"r"(base) : "t0", "t1", "memory"));
+  asm volatile("csrw mtvec, %0" ::"r"(old_mtvec));
+  XCMP(24, trap_count, 7);
+
+  // After 7 rejections, a vector load must still issue...
   VLOAD_8(v1, 1, 2, 3, 4);
   VCMP_U8(25, v1, 1, 2, 3, 4);
+  // ...and an FP store must not stall
+  asm volatile("fsw %1, 0(%0)" ::"r"(&fdst), "f"(fsrc) : "memory");
+  XCMP(28, *(volatile uint32_t *)&fdst, 0x3fc00000);
 }
 
 void TEST_CASE7(void) {
@@ -186,9 +225,9 @@ void TEST_CASE7(void) {
   VSET(4, e8, m1);
   asm volatile("vmv.v.i v0, -1");
   REPEAT7(asm volatile("vle8.v v2, (%0), v0.t" :: "r"(buf) : "memory"));
-  VCMP_U8(26, v2, 0xff, 0xff, 0xff, 0xff);
+  VCMP_U8(29, v2, 0xff, 0xff, 0xff, 0xff);
   VLOAD_8(v1, 1, 2, 3, 4);
-  VCMP_U8(27, v1, 1, 2, 3, 4);
+  VCMP_U8(30, v1, 1, 2, 3, 4);
 }
 
 // vmv.s.x when vstart >= vl (RVV 1.0): no operation is performed and vd is not
