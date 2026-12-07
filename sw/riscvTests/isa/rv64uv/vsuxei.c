@@ -314,7 +314,7 @@ void TEST_CASE7(void) {
         INIT, INIT, INIT, INIT, INIT, INIT, INIT, INIT};
       VCLEAR(v4);
       VCLEAR(v8);
-      VSET(4, e8, m4);
+      VSET(4, e8, m2);
       VLOAD_8(v4, 0xd3, 0x40, 0xd1, 0x84);
       VLOAD_32(v8, 1, 5, 10, 15);
       asm volatile("vsuxei32.v v4, (%0), v8" ::"r"(&BUF[0]) : "memory");
@@ -359,7 +359,7 @@ void TEST_CASE8(void) {
       VCLEAR(v0);
       VCLEAR(v4);
       VCLEAR(v8);
-      VSET(4, e8, m4);
+      VSET(4, e8, m2);
       VLOAD_8(v0, 0x0d);
       VLOAD_8(v4, 0xd3, 0x40, 0xd1, 0x84);
       VLOAD_32(v8, 1, 5, 10, 15);
