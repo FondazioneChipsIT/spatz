@@ -686,7 +686,7 @@ int main(void) {
   TEST_CASE17();
   TEST_CASE18();
   TEST_CASE19();
-  // TEST_CASE20(); // BUG
+  TEST_CASE20();
 
   EXIT_CHECK();
 }
