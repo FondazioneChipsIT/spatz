@@ -835,9 +835,14 @@ void TEST_CASE_D26(void) {
   // Pre-fill v2, v3, v4 with distinct patterns to detect clobbering
   asm volatile(
     "vmv.v.i v2, 2\n\t"
-    "vmv.v.i v3, 3\n\t"
     "vmv.v.i v4, 4\n\t"
   );
+  // Cannot clear v3 at m2
+  VSET(0x04, e32, m1);
+  asm volatile(
+    "vmv.v.i v3, 3\n\t"
+  );
+  VSET(0x04, e32, m2);
 
   // Segmented load of 2 fields.
   // Should write to v2 (EMUL=2 means it takes v2, v3)

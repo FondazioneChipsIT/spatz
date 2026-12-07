@@ -96,8 +96,8 @@ void TEST_CASE2(void) {
            0xf0f0f0f0, 0x0f0f0f0f, 0xfff2ffff, 0x01000000, 0xf0f0f0f0,
            0x0f0f0f0f);
   VLOAD_8(v0, 0xaa, 0xaa);
-  VCLEAR(v1);
-  asm volatile("vmseq.vv v1, v4, v6, v0.t");
+  VCLEAR(v2);
+  asm volatile("vmseq.vv v2, v4, v6, v0.t");
   VSET(2, e8, m1);
   VCMP_U8(7, v1, 0xdd, 0xdd);
 
