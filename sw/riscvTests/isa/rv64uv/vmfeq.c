@@ -464,8 +464,9 @@ void TEST_CASE7(void) {
 void TEST_CASE8(void) {
   uint32_t vlenb;
   asm volatile("csrr %0, vlenb" : "=r"(vlenb));
-  VSET(128, e32, m8);
+  VSET(128, e8, m1);
   VCLEAR(v1);
+  VSET(128, e32, m8);
   asm volatile("vmv.v.x v8,  %0" :: "r"(0x40490fdb));
   asm volatile("vmv.v.x v16, %0" :: "r"(0x40490fdb));
   asm volatile("vmfeq.vv v1, v8, v16");

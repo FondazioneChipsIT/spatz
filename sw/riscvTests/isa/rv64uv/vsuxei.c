@@ -25,9 +25,9 @@ void TEST_CASE1(void) {
       volatile uint8_t BUF[] = {
         INIT, INIT, INIT, INIT, INIT, INIT, INIT, INIT,
         INIT, INIT, INIT, INIT, INIT, INIT, INIT, INIT};
+      VSET(12, e8, m4);
       VCLEAR(v4);
       VCLEAR(v8);
-      VSET(12, e8, m4);
       VLOAD_8(v4, 0xd3, 0x40, 0xd1, 0x84, 0x48, 0x88, 0x88, 0xae, 0x91, 0x02, 0x59, 0x89);
       VLOAD_8(v8, 1, 2, 3, 4, 5, 7, 8, 9, 11, 12, 13, 15);
       asm volatile("vsuxei8.v v4, (%0), v8" ::"r"(&BUF[0]) : "memory");

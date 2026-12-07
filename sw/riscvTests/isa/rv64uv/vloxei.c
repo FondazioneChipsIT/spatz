@@ -12,9 +12,9 @@ void TEST_CASE1(void) {
     volatile uint8_t BUF[] = {
       0xd3, 0x40, 0xd1, 0x84, 0x48, 0x88, 0x88, 0xae,
       0x91, 0x02, 0x59, 0x89, 0x11, 0x22, 0x33, 0x44};
+    VSET(12, e8, m4);
     VCLEAR(v4);
     VCLEAR(v8);
-    VSET(12, e8, m4);
     VLOAD_8(v8, 1, 2, 3, 4, 5, 7, 8, 9, 11, 12, 13, 15);
     asm volatile("vloxei8.v v4, (%0), v8" ::"r"(&BUF[0]) : "memory");
     VCMP_U8(1, v4, 0x40, 0xd1, 0x84, 0x48, 0x88, 0xae, 0x91, 0x02, 0x89, 0x11, 0x22, 0x44);
@@ -23,9 +23,9 @@ void TEST_CASE1(void) {
     volatile uint16_t BUF[] = {
       0xbbd3, 0x3840, 0x8cd1, 0x9384, 0x7548, 0x9388, 0x8188, 0x11ae,
       0x4891, 0x4902, 0x8759, 0x1989, 0x1111, 0x2222, 0x3333, 0x4444};
+    VSET(12, e16, m4);
     VCLEAR(v4);
     VCLEAR(v8);
-    VSET(12, e16, m4);
     VLOAD_16(v8, 2, 4, 6, 8, 10, 14, 16, 18, 22, 24, 26, 30);
     asm volatile("vloxei16.v v4, (%0), v8" ::"r"(&BUF[0]) : "memory");
     VCMP_U16(2, v4, 0x3840, 0x8cd1, 0x9384, 0x7548, 0x9388, 0x11ae, 0x4891, 0x4902, 0x1989, 0x1111, 0x2222, 0x4444);
@@ -36,9 +36,9 @@ void TEST_CASE1(void) {
       0x38197598, 0x81937598, 0x18747547, 0x3eeeeeee,
       0x11111111, 0x22222222, 0x33333333, 0x44444444,
       0x55555555, 0x66666666, 0x77777777, 0x88888888};
+    VSET(8, e32, m4);
     VCLEAR(v4);
     VCLEAR(v8);
-    VSET(8, e32, m4);
     VLOAD_32(v8, 4, 8, 12, 16, 20, 28, 32, 36);
     asm volatile("vloxei32.v v4, (%0), v8" ::"r"(&BUF[0]) : "memory");
     VCMP_U32(3, v4, 0xa11a9384, 0x99991348, 0x9fa831c7, 0x38197598, 0x81937598, 0x3eeeeeee, 0x11111111, 0x22222222);
