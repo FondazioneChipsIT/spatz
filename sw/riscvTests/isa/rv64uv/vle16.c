@@ -149,8 +149,8 @@ void TEST_CASE7(void) {
   // Perform the 32-element masked store
   VSET(32, e16, m2);
   asm volatile(
-    "vle16.v v1, (%0)\n"
-    "vse16.v v1, (%1), v0.t\n"
+    "vle16.v v4, (%0)\n"
+    "vse16.v v4, (%1), v0.t\n"
     "vle16.v v2, (%1)\n"
     :: "r"(INP1), "r"(OUT1) : "memory"
   );

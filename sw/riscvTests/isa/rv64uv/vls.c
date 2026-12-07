@@ -90,8 +90,8 @@ void TEST_CASE8(void) {
                               0x49cf825ab31e670d, 0x96a1780fe4d2cb35,
                               0x2df05c93a86b1741, 0xc8e49b26751adf90};
   uint64_t stride = 8;
-  asm volatile("vlse64.v v1, (%0), %1" ::"r"(INP1), "r"(stride) : "memory");
-  VCMP_U64(8, v1, 0x7c31e9a5d0428f16, 0xb57a0c6e913df248, 0x18d4fa709c25be63,
+  asm volatile("vlse64.v v2, (%0), %1" ::"r"(INP1), "r"(stride) : "memory");
+  VCMP_U64(8, v2, 0x7c31e9a5d0428f16, 0xb57a0c6e913df248, 0x18d4fa709c25be63,
            0xe2b36d1487f950ac, 0x49cf825ab31e670d, 0x96a1780fe4d2cb35,
            0x2df05c93a86b1741, 0xc8e49b26751adf90);
 #endif
@@ -165,8 +165,8 @@ void TEST_CASE14(void) {
       0x9031850931584902, 0x3189759837598759, 0x8319599991911111,
       0x8913984898951989};
   uint64_t stride = 16;
-  asm volatile("vlse64.v v1, (%0), %1" ::"r"(INP1), "r"(stride) : "memory");
-  VCMP_U64(14, v1, 0x9fe419208f2e05e0, 0xa11a9384a7163840, 0x9fa831c7a11a9384,
+  asm volatile("vlse64.v v2, (%0), %1" ::"r"(INP1), "r"(stride) : "memory");
+  VCMP_U64(14, v2, 0x9fe419208f2e05e0, 0xa11a9384a7163840, 0x9fa831c7a11a9384,
            0x1893179501093489, 0x1874754791888188, 0x9013930148815808,
            0x9031850931584902, 0x8319599991911111);
 #endif
@@ -391,8 +391,8 @@ void TEST_CASE25(void) {
   volatile uint16_t INP1[] = {0x9fe4, 0x1920, 0x8f2e, 0x05e0,
                               0xf9aa, 0x71f0, 0xc394, 0xbbd3, 0xcafe};
   uint64_t stride = 2;
-  asm volatile("vlse16.v v1, (%0), %1" ::"r"(INP1), "r"(stride) : "memory");
-  VCMP_U16(25, v1, 0x9fe4, 0x1920, 0x8f2e, 0x05e0, 0xf9aa, 0x71f0, 0xc394, 0xbbd3, 0xcafe);
+  asm volatile("vlse16.v v2, (%0), %1" ::"r"(INP1), "r"(stride) : "memory");
+  VCMP_U16(25, v2, 0x9fe4, 0x1920, 0x8f2e, 0x05e0, 0xf9aa, 0x71f0, 0xc394, 0xbbd3, 0xcafe);
  }
 
 void TEST_CASE26(void) {
