@@ -10,25 +10,16 @@
 // Golden value: sign-extend a source element of type ST (signed: SST) to DT
 #define EXT(DT, ST, SST, x) ((DT)(SST)(ST)(x))
 
-// Compare n elements of an in-memory buffer against a golden value computed
-// from the element index i. Used where VCMP_* (32 elements max) is too small.
-#define VEXT_CHECK(casenum, T, buf, n, expr)                                   \
-  do {                                                                         \
-    for (unsigned int i = 0; i < (n); i++) {                                   \
-      T exp = (T)(expr);                                                       \
-      if (buf[i] != exp) {                                                     \
-        printf("[TC %d] Index %u FAILED. Got 0x%lx, expected 0x%lx.\n",        \
-               casenum, i, (unsigned long)buf[i], (unsigned long)exp);         \
-        num_failed++;                                                          \
-        return;                                                                \
-      }                                                                        \
-    }                                                                          \
-    printf("[TC %d] PASSED.\n", casenum);                                      \
-  } while (0)
+// Allocate an in-memory golden buffer of n elements of type T, where element
+// i is expr. Checked with VMCMP where VCMP_* (32 elements max) is too small.
+#define GOLD(T, name, n, expr)                                                 \
+  T *name = (T *)snrt_l1alloc((n) * sizeof(T));                                \
+  for (unsigned int i = 0; i < (n); i++)                                       \
+  name[i] = (T)(expr)
 
 // Run vsext.vf2 VD, VS at VLMAX for the given (destination) SEW/LMUL, on a
 // source pattern that crosses the sign bit, and check every element.
-#define VF2_VLMAX(casenum, EW, LMUL, DT, ST, SST, LOAD, STORE, VD, VS)         \
+#define VF2_VLMAX(casenum, EW, LMUL, DT, FMT, ST, SST, LOAD, STORE, VD, VS)    \
   do {                                                                         \
     unsigned long vl_;                                                         \
     VSETMAX(EW, LMUL);                                                         \
@@ -40,7 +31,8 @@
     asm volatile("vsext.vf2 " VD ", " VS);                                     \
     DT *d_ = (DT *)snrt_l1alloc(vl_ * sizeof(DT));                             \
     asm volatile(STORE " " VD ", (%0)" ::"r"(d_) : "memory");                  \
-    VEXT_CHECK(casenum, DT, d_, vl_, EXT(DT, ST, SST, s_[i]));                 \
+    GOLD(DT, g_, vl_, EXT(DT, ST, SST, s_[i]));                                \
+    VMCMP(DT, FMT, casenum, d_, g_, vl_);                                      \
   } while (0)
 
 void TEST_CASE1(void) {
@@ -163,12 +155,12 @@ void TEST_CASE7(void) {
 // Widening ops reject LMUL = 8 and SEW = MAXEW; vsext.vf2 must accept both.
 // On ELEN = 32, e32 is the MAXEW case.
 void TEST_CASE8(void) {
-  VF2_VLMAX(16, e16, m8, uint16_t, uint8_t, int8_t, "vle8.v", "vse16.v", "v16",
+  VF2_VLMAX(16, e16, m8, uint16_t, %hu, uint8_t, int8_t, "vle8.v", "vse16.v", "v16",
             "v8");
-  VF2_VLMAX(17, e32, m8, uint32_t, uint16_t, int16_t, "vle16.v", "vse32.v",
+  VF2_VLMAX(17, e32, m8, uint32_t, %u, uint16_t, int16_t, "vle16.v", "vse32.v",
             "v16", "v8");
 #if ELEN == 64
-  VF2_VLMAX(18, e64, m8, uint64_t, uint32_t, int32_t, "vle32.v", "vse64.v",
+  VF2_VLMAX(18, e64, m8, uint64_t, %lu, uint32_t, int32_t, "vle32.v", "vse64.v",
             "v16", "v8");
 #endif
 }
@@ -177,18 +169,18 @@ void TEST_CASE8(void) {
 // ELEN must hold for both destination and source, so some only run with
 // ELEN = 64.
 void TEST_CASE9(void) {
-  VF2_VLMAX(19, e16, m1, uint16_t, uint8_t, int8_t, "vle8.v", "vse16.v", "v4",
+  VF2_VLMAX(19, e16, m1, uint16_t, %hu, uint8_t, int8_t, "vle8.v", "vse16.v", "v4",
             "v2");
-  VF2_VLMAX(20, e32, m1, uint32_t, uint16_t, int16_t, "vle16.v", "vse32.v",
+  VF2_VLMAX(20, e32, m1, uint32_t, %u, uint16_t, int16_t, "vle16.v", "vse32.v",
             "v4", "v2");
-  VF2_VLMAX(21, e16, mf2, uint16_t, uint8_t, int8_t, "vle8.v", "vse16.v", "v4",
+  VF2_VLMAX(21, e16, mf2, uint16_t, %hu, uint8_t, int8_t, "vle8.v", "vse16.v", "v4",
             "v2");
 #if ELEN == 64
-  VF2_VLMAX(22, e16, mf4, uint16_t, uint8_t, int8_t, "vle8.v", "vse16.v", "v4",
+  VF2_VLMAX(22, e16, mf4, uint16_t, %hu, uint8_t, int8_t, "vle8.v", "vse16.v", "v4",
             "v2");
-  VF2_VLMAX(23, e32, mf2, uint32_t, uint16_t, int16_t, "vle16.v", "vse32.v",
+  VF2_VLMAX(23, e32, mf2, uint32_t, %u, uint16_t, int16_t, "vle16.v", "vse32.v",
             "v4", "v2");
-  VF2_VLMAX(24, e64, m1, uint64_t, uint32_t, int32_t, "vle32.v", "vse64.v",
+  VF2_VLMAX(24, e64, m1, uint64_t, %lu, uint32_t, int32_t, "vle32.v", "vse64.v",
             "v4", "v2");
 #endif
 }
@@ -262,16 +254,17 @@ void TEST_CASE12(void) {
   uint16_t *sum = (uint16_t *)snrt_l1alloc(vl * sizeof(uint16_t));
   asm volatile("vse16.v v16, (%0)" ::"r"(ext) : "memory");
   asm volatile("vse16.v v24, (%0)" ::"r"(sum) : "memory");
-  VEXT_CHECK(29, uint16_t, ext, vl, EXT(uint16_t, uint8_t, int8_t, src[i]));
-  VEXT_CHECK(30, uint16_t, sum, vl,
-             2 * EXT(uint16_t, uint8_t, int8_t, src[i]));
+  GOLD(uint16_t, gext, vl, EXT(uint16_t, uint8_t, int8_t, src[i]));
+  GOLD(uint16_t, gsum, vl, 2 * EXT(uint16_t, uint8_t, int8_t, src[i]));
+  VMCMP(uint16_t, %hu, 29, ext, gext, vl);
+  VMCMP(uint16_t, %hu, 30, sum, gsum, vl);
 }
 
 // Legal overlap: the source (m2, v6..v7) is the highest-numbered part of the
 // destination group (m4, v4..v7). RVV allows this for widening-style ops with
 // source EMUL >= 1; the source must be read before it is overwritten.
 void TEST_CASE13(void) {
-  VF2_VLMAX(31, e16, m4, uint16_t, uint8_t, int8_t, "vle8.v", "vse16.v", "v4",
+  VF2_VLMAX(31, e16, m4, uint16_t, %hu, uint8_t, int8_t, "vle8.v", "vse16.v", "v4",
             "v6");
 }
 
