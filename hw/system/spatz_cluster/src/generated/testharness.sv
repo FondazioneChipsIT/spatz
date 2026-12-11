@@ -40,16 +40,34 @@ module testharness (
   logic                cluster_probe;
   logic [NumCores-1:0] debug_req;
 
+  // Inputs of the cluster. The gate-level simulation of the netlist with delays defines
+  // GLS_IN_DELAY (e.g. +define+GLS_IN_DELAY=0.25ns) to drive them that long after the
+  // clock edge: the testbench changes them exactly on the edge, while the flip-flops of
+  // the netlist see it after the clock tree, so an input with a short path would be
+  // captured one cycle early.
+  logic [NumCores-1:0] debug_req_dut;
+  spatz_axi_out_resp_t axi_from_cluster_resp_dut;
+  spatz_axi_in_req_t   axi_to_cluster_req_dut;
+`ifdef GLS_IN_DELAY
+  assign #(`GLS_IN_DELAY) debug_req_dut = debug_req;
+  assign #(`GLS_IN_DELAY) axi_from_cluster_resp_dut = axi_from_cluster_resp;
+  assign #(`GLS_IN_DELAY) axi_to_cluster_req_dut    = axi_to_cluster_req;
+`else
+  assign debug_req_dut = debug_req;
+  assign axi_from_cluster_resp_dut = axi_from_cluster_resp;
+  assign axi_to_cluster_req_dut    = axi_to_cluster_req;
+`endif
+
   spatz_cluster_wrapper i_cluster_wrapper (
     .clk_i           (clk_i                ),
     .rst_ni          (rst_ni               ),
     .meip_i          ('0                   ),
     .msip_i          ('0                   ),
     .mtip_i          ('0                   ),
-    .debug_req_i     ( debug_req           ),
+    .debug_req_i     ( debug_req_dut       ),
     .axi_out_req_o   (axi_from_cluster_req ),
-    .axi_out_resp_i  (axi_from_cluster_resp),
-    .axi_in_req_i    (axi_to_cluster_req   ),
+    .axi_out_resp_i  (axi_from_cluster_resp_dut),
+    .axi_in_req_i    (axi_to_cluster_req_dut   ),
     .axi_in_resp_o   (axi_to_cluster_resp  ),
     .cluster_probe_o (cluster_probe        )
   );
