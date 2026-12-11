@@ -370,6 +370,174 @@ void TEST_CASE6(void) {
 #endif
 }
 
+// The additive identity is -0.0 (+0.0 only with RDN), so signed zeros must
+// survive the reduction. Compare raw bits: VCMP_F* would treat -0.0 == +0.0.
+
+// No active elements: the result is vs1[0] = -0.0
+void TEST_CASE7(void) {
+  VSET(1, e32, m1);
+  VLOAD_8(v0, 0x00);
+  VLOAD_32(v16, 0x3F800000);
+  VLOAD_32(v24, 0x80000000);
+  asm volatile("vfredusum.vs v8, v16, v24, v0.t");
+  VCMP_U32(20, v8, 0x80000000);
+}
+
+// All -0.0, unmasked, short vectors (scalar init word, SIMD and inter-lane)
+void TEST_CASE8(void) {
+  VSET(4, e16, m1);
+  VLOAD_16(v16, 0x8000, 0x8000, 0x8000, 0x8000);
+  VLOAD_16(v24, 0x8000);
+  asm volatile("vfredusum.vs v8, v16, v24");
+  VSET(1, e16, m1);
+  VCMP_U16(21, v8, 0x8000);
+
+  VSET(2, e32, m1);
+  VLOAD_32(v16, 0x80000000, 0x80000000);
+  VLOAD_32(v24, 0x80000000);
+  asm volatile("vfredusum.vs v8, v16, v24");
+  VSET(1, e32, m1);
+  VCMP_U32(22, v8, 0x80000000);
+
+#if ELEN == 64
+  VSET(4, e64, m1);
+  VLOAD_64(v16, 0x8000000000000000, 0x8000000000000000, 0x8000000000000000,
+           0x8000000000000000);
+  VLOAD_64(v24, 0x8000000000000000);
+  asm volatile("vfredusum.vs v8, v16, v24");
+  VSET(1, e64, m1);
+  VCMP_U64(23, v8, 0x8000000000000000);
+#endif
+}
+
+// All -0.0, unmasked, multi-word vectors (Reduce state)
+void TEST_CASE9(void) {
+  VSET(32, e16, m8);
+  VLOAD_16(v16, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000,
+           0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000,
+           0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000,
+           0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000);
+  VLOAD_16(v24, 0x8000);
+  asm volatile("vfredusum.vs v8, v16, v24");
+  VSET(1, e16, m1);
+  VCMP_U16(24, v8, 0x8000);
+
+  VSET(32, e32, m8);
+  VLOAD_32(v16, 0x80000000, 0x80000000, 0x80000000, 0x80000000, 0x80000000,
+           0x80000000, 0x80000000, 0x80000000, 0x80000000, 0x80000000,
+           0x80000000, 0x80000000, 0x80000000, 0x80000000, 0x80000000,
+           0x80000000, 0x80000000, 0x80000000, 0x80000000, 0x80000000,
+           0x80000000, 0x80000000, 0x80000000, 0x80000000, 0x80000000,
+           0x80000000, 0x80000000, 0x80000000, 0x80000000, 0x80000000,
+           0x80000000, 0x80000000);
+  VLOAD_32(v24, 0x80000000);
+  asm volatile("vfredusum.vs v8, v16, v24");
+  VSET(1, e32, m1);
+  VCMP_U32(25, v8, 0x80000000);
+
+#if ELEN == 64
+  VSET(16, e64, m8);
+  VLOAD_64(v16, 0x8000000000000000, 0x8000000000000000, 0x8000000000000000,
+           0x8000000000000000, 0x8000000000000000, 0x8000000000000000,
+           0x8000000000000000, 0x8000000000000000, 0x8000000000000000,
+           0x8000000000000000, 0x8000000000000000, 0x8000000000000000,
+           0x8000000000000000, 0x8000000000000000, 0x8000000000000000,
+           0x8000000000000000);
+  VLOAD_64(v24, 0x8000000000000000);
+  asm volatile("vfredusum.vs v8, v16, v24");
+  VSET(1, e64, m1);
+  VCMP_U64(26, v8, 0x8000000000000000);
+#endif
+}
+
+// Active elements -0.0, inactive and tail elements 1.0, odd vl
+void TEST_CASE10(void) {
+  VSET(16, e16, m8);
+  VLOAD_8(v0, 0x55, 0x55);
+  VLOAD_16(v16, 0x8000, 0x3c00, 0x8000, 0x3c00, 0x8000, 0x3c00, 0x8000, 0x3c00,
+           0x8000, 0x3c00, 0x8000, 0x3c00, 0x8000, 0x3c00, 0x3c00, 0x3c00);
+  VSET(13, e16, m8);
+  VLOAD_16(v24, 0x8000);
+  asm volatile("vfredusum.vs v8, v16, v24, v0.t");
+  VSET(1, e16, m1);
+  VCMP_U16(27, v8, 0x8000);
+
+  VSET(16, e32, m8);
+  VLOAD_8(v0, 0x55, 0x55);
+  VLOAD_32(v16, 0x80000000, 0x3F800000, 0x80000000, 0x3F800000, 0x80000000,
+           0x3F800000, 0x80000000, 0x3F800000, 0x3F800000, 0x3F800000,
+           0x3F800000, 0x3F800000, 0x3F800000, 0x3F800000, 0x3F800000,
+           0x3F800000);
+  VSET(7, e32, m8);
+  VLOAD_32(v24, 0x80000000);
+  asm volatile("vfredusum.vs v8, v16, v24, v0.t");
+  VSET(1, e32, m1);
+  VCMP_U32(28, v8, 0x80000000);
+
+#if ELEN == 64
+  VSET(16, e64, m8);
+  VLOAD_8(v0, 0x55, 0x55);
+  VLOAD_64(v16, 0x8000000000000000, 0x3FF0000000000000, 0x8000000000000000,
+           0x3FF0000000000000, 0x8000000000000000, 0x3FF0000000000000,
+           0x3FF0000000000000, 0x3FF0000000000000, 0x3FF0000000000000,
+           0x3FF0000000000000, 0x3FF0000000000000, 0x3FF0000000000000,
+           0x3FF0000000000000, 0x3FF0000000000000, 0x3FF0000000000000,
+           0x3FF0000000000000);
+  VSET(5, e64, m8);
+  VLOAD_64(v24, 0x8000000000000000);
+  asm volatile("vfredusum.vs v8, v16, v24, v0.t");
+  VSET(1, e64, m1);
+  VCMP_U64(29, v8, 0x8000000000000000);
+#endif
+}
+
+// RDN: the additive identity is +0.0 (+0.0 + -0.0 = -0.0 under RDN).
+// Changes frm: run it last, main restores RNE.
+void TEST_CASE11(void) {
+  CHANGE_RM(RM_RDN);
+
+  // No active elements: the result is vs1[0] = +0.0
+  VSET(1, e32, m1);
+  VLOAD_8(v0, 0x00);
+  VLOAD_32(v16, 0x3F800000);
+  VLOAD_32(v24, 0x00000000);
+  asm volatile("vfredusum.vs v8, v16, v24, v0.t");
+  VCMP_U32(30, v8, 0x00000000);
+
+  // All +0.0, unmasked
+  VSET(16, e16, m8);
+  VLOAD_16(v16, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
+           0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000);
+  VLOAD_16(v24, 0x0000);
+  asm volatile("vfredusum.vs v8, v16, v24");
+  VSET(1, e16, m1);
+  VCMP_U16(31, v8, 0x0000);
+
+  VSET(16, e32, m8);
+  VLOAD_32(v16, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+           0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+           0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+           0x00000000);
+  VLOAD_32(v24, 0x00000000);
+  asm volatile("vfredusum.vs v8, v16, v24");
+  VSET(1, e32, m1);
+  VCMP_U32(32, v8, 0x00000000);
+
+#if ELEN == 64
+  VSET(16, e64, m8);
+  VLOAD_64(v16, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000,
+           0x0000000000000000, 0x0000000000000000, 0x0000000000000000,
+           0x0000000000000000, 0x0000000000000000, 0x0000000000000000,
+           0x0000000000000000, 0x0000000000000000, 0x0000000000000000,
+           0x0000000000000000, 0x0000000000000000, 0x0000000000000000,
+           0x0000000000000000);
+  VLOAD_64(v24, 0x0000000000000000);
+  asm volatile("vfredusum.vs v8, v16, v24");
+  VSET(1, e64, m1);
+  VCMP_U64(33, v8, 0x0000000000000000);
+#endif
+}
+
 int main(void) {
   INIT_CHECK();
   enable_vec();
@@ -381,6 +549,14 @@ int main(void) {
   TEST_CASE4();
   TEST_CASE5();
   TEST_CASE6();
+  TEST_CASE7();
+  TEST_CASE8();
+  TEST_CASE9();
+  TEST_CASE10();
+
+  // RDN case changes frm: run it last and restore RNE
+  TEST_CASE11();
+  CHANGE_RM(RM_RNE);
 
   EXIT_CHECK();
 }
