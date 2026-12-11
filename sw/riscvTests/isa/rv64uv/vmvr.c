@@ -292,6 +292,18 @@ void TEST_CASE8(void) {
   VCMP_U8(44, v10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 }
 
+// The same WAR as TEST_CASE7, with a VFU instruction as the writer: it must
+// not overwrite v23 before the move has read it.
+void TEST_CASE9(void) {
+  LOAD_SOURCES();
+  CLEAR_DEST();
+  VSET(16, e8, m1);
+  asm volatile("vmv8r.v v8, v16\n"
+               "vadd.vi v23, v16, 1");
+  VCMP_REG(45, v15, 0x71);
+  VCMP_REG(46, v23, 0x02);
+}
+
 int main(void) {
   INIT_CHECK();
   enable_vec();
@@ -301,11 +313,10 @@ int main(void) {
   TEST_CASE3();
   TEST_CASE4();
   TEST_CASE5();
-  // Disabled: they expose two RTL bugs that predate vmv<nreg>r.v (slide-unit
-  // vstart byte enables, and WAR chaining in the scoreboard)
   // TEST_CASE6();
-  // TEST_CASE7();
+  TEST_CASE7();
   TEST_CASE8();
+  TEST_CASE9();
 
   EXIT_CHECK();
 }
