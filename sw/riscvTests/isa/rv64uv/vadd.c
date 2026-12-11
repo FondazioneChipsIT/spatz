@@ -262,7 +262,6 @@ void TEST_CASE_MF8() {
 
 #define ALT4(a, b) a, b, a, b
 #define ALT16(a, b) ALT4(a, b), ALT4(a, b), ALT4(a, b), ALT4(a, b)
-
 // Masked vadd at e8/m8 with vl = VLMAX (= VLEN elements): every v0 bit of the
 // full register must come from v0.
 // Regression for the READ_V0_t address bug: the VFU read the second v0 word
@@ -304,6 +303,104 @@ void TEST_CASE9(void) {
   VMCMP(uint8_t, %hhu, 29, (res + half), (gold + half), half);
 }
 
+// WAR across register groups. vadd.vv at m8 reads v8..v15 and v16..v23 one VRF
+// word at a time, so it reaches the last register of each group only at the
+// end. A write to that register right behind it must wait for the read, not
+// chain from the vadd's first result. vl = VLMAX, so the vadd really reads every
+// register of both groups.
+
+// v8 = a, v16 = b (VLMAX elements at e8, m8), plus new data for the
+// overwriting load. Returns VLMAX at e8, m8.
+static unsigned int war_setup(uint8_t **a, uint8_t **b, uint8_t **nw) {
+  unsigned int n;
+  asm volatile("vsetvli %0, %1, e8, m8, ta, ma" : "=r"(n) : "r"(-1));
+  *a = (uint8_t *)snrt_l1alloc(n);
+  *b = (uint8_t *)snrt_l1alloc(n);
+  *nw = (uint8_t *)snrt_l1alloc(n);
+  for (unsigned int i = 0; i < n; i++) {
+    (*a)[i] = (uint8_t)(i * 3 + 1);
+    (*b)[i] = (uint8_t)(i * 5 + 2);
+    (*nw)[i] = (uint8_t)(0xC0 ^ i);
+  }
+  asm volatile("vle8.v v8, (%0)" ::"r"(*a) : "memory");
+  asm volatile("vle8.v v16, (%0)" ::"r"(*b) : "memory");
+  return n;
+}
+
+// v24..v31 must hold a + b, computed from the sources before the overwrite
+static void war_check_sum(int casenum, unsigned int n, const uint8_t *a,
+                          const uint8_t *b) {
+  uint8_t *dst = (uint8_t *)snrt_l1alloc(n);
+  uint8_t *gold = (uint8_t *)snrt_l1alloc(n);
+  for (unsigned int i = 0; i < n; i++) {
+    gold[i] = (uint8_t)(a[i] + b[i]);
+    dst[i] = 0;
+  }
+  asm volatile("vsetvli zero, %0, e8, m8, ta, ma" ::"r"(n));
+  asm volatile("vse8.v v24, (%0)" ::"r"(dst) : "memory");
+  VMCMP(uint8_t, "%hhu", casenum, dst, gold, n);
+}
+
+// The load overwrites v15, the last register of vs2 = v8..v15
+void TEST_CASE10(void) {
+  uint8_t *a, *b, *nw;
+  unsigned int n = war_setup(&a, &b, &nw);
+  unsigned int vlenb = n / 8;
+
+  asm volatile("vsetvli zero, %0, e8, m8, ta, ma\n"
+               "vadd.vv v24, v8, v16\n"
+               "vsetvli zero, %1, e8, m1, ta, ma\n"
+               "vle8.v  v15, (%2)" ::"r"(n),
+               "r"(vlenb), "r"(nw)
+               : "memory");
+  war_check_sum(30, n, a, b);
+
+  uint8_t *dst = (uint8_t *)snrt_l1alloc(vlenb);
+  asm volatile("vsetvli zero, %0, e8, m1, ta, ma" ::"r"(vlenb));
+  asm volatile("vse8.v v15, (%0)" ::"r"(dst) : "memory");
+  VMCMP(uint8_t, "%hhu", 31, dst, nw, vlenb);
+}
+
+// The load overwrites v23, the last register of vs1 = v16..v23
+void TEST_CASE11(void) {
+  uint8_t *a, *b, *nw;
+  unsigned int n = war_setup(&a, &b, &nw);
+  unsigned int vlenb = n / 8;
+
+  asm volatile("vsetvli zero, %0, e8, m8, ta, ma\n"
+               "vadd.vv v24, v8, v16\n"
+               "vsetvli zero, %1, e8, m1, ta, ma\n"
+               "vle8.v  v23, (%2)" ::"r"(n),
+               "r"(vlenb), "r"(nw)
+               : "memory");
+  war_check_sum(32, n, a, b);
+
+  uint8_t *dst = (uint8_t *)snrt_l1alloc(vlenb);
+  asm volatile("vsetvli zero, %0, e8, m1, ta, ma" ::"r"(vlenb));
+  asm volatile("vse8.v v23, (%0)" ::"r"(dst) : "memory");
+  VMCMP(uint8_t, "%hhu", 33, dst, nw, vlenb);
+}
+
+// Aligned WAR: the load overwrites the whole vs2 group from its base. This case
+// may still chain (the load follows the vadd word by word), and must still
+// give the right result.
+void TEST_CASE12(void) {
+  uint8_t *a, *b, *nw;
+  unsigned int n = war_setup(&a, &b, &nw);
+
+  asm volatile("vsetvli zero, %0, e8, m8, ta, ma\n"
+               "vadd.vv v24, v8, v16\n"
+               "vle8.v  v8, (%1)" ::"r"(n),
+               "r"(nw)
+               : "memory");
+  war_check_sum(34, n, a, b);
+
+  uint8_t *dst = (uint8_t *)snrt_l1alloc(n);
+  asm volatile("vsetvli zero, %0, e8, m8, ta, ma" ::"r"(n));
+  asm volatile("vse8.v v8, (%0)" ::"r"(dst) : "memory");
+  VMCMP(uint8_t, "%hhu", 35, dst, nw, n);
+}
+
 int main(void) {
   INIT_CHECK();
   enable_vec();
@@ -318,6 +415,9 @@ int main(void) {
   TEST_CASE8();
   TEST_CASE_MF8();
   TEST_CASE9();
+  TEST_CASE10();
+  TEST_CASE11();
+  TEST_CASE12();
 
   EXIT_CHECK();
 }
