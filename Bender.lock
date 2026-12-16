@@ -133,7 +133,7 @@ packages:
     - riscv-dbg
     - tech_cells_generic
   spatz_vpu:
-    revision: 1d12178bfdaf98afb0e61acbe630eea4f5eaa972
+    revision: f73ad33e313bf53ab240c181f1ecf89d3c7e4e3d
     version: null
     source:
       Git: https://github.com/FondazioneChipsIT/spatz_vpu.git
