@@ -136,6 +136,10 @@ add_library(sp-fft sp-fft/kernel/fft.c)
 enable_testing()
 set(SNITCH_TEST_PREFIX spatzBenchmarks-)
 
+# Idle workload (baseline for the power analysis)
+add_snitch_test(idle idle/main.c)
+target_link_libraries(test-${SNITCH_TEST_PREFIX}idle benchmark ${SNITCH_RUNTIME})
+
 if (ELEN EQUAL 64)
   add_spatz_test_threeParam(dp-fmatmul dp-fmatmul/main.c 64  64  64 )
 
